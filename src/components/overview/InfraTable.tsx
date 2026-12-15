@@ -1,6 +1,6 @@
 import type { GeoLocation, ScanResult } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
-import { isAnycast } from "@/components/ServerMap";
+import { isAnycast } from "@/lib/infra";
 
 /** Onde o site e o e-mail estão hospedados, em tabela (o globo fica no botão "Mapa"). */
 export default function InfraTable({ data, isLoading }: { data?: ScanResult; isLoading: boolean }) {

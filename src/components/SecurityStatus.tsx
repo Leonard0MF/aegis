@@ -68,7 +68,7 @@ export default function SecurityStatus({
       }
       id={id}
       className={className}
-      bodyClassName="md:overflow-y-auto"
+      bodyClassName="xl:overflow-y-auto xl:overscroll-contain"
       actions={
         checks && !isLoading ? (
           <div role="group" aria-label="Filtrar verificações" className="inline-flex rounded-lg border border-line p-0.5 text-[11px]">

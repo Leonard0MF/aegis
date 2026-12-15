@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import type { CheckStatus, GeoLocation, ScanResult } from "@/types/scan";
 import { CATEGORY_LABEL, CATEGORY_ORDER } from "@/components/SecurityStatus";
-import { isAnycast } from "@/components/ServerMap";
+import { isAnycast } from "@/lib/infra";
 import { scoreTier } from "@/lib/assets";
 import { byDomain, certDaysLeft, diffScans, isOpen } from "@/lib/analytics";
 import { remediationFor } from "@/lib/remediation";
