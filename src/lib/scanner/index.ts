@@ -1,6 +1,6 @@
 import type { ScanResult } from "@/types/scan";
 import { computeScore } from "@/lib/scoring";
-import { buildChecks, check } from "./checks";
+import { buildChecks, check, contextualize } from "./checks";
 import { inspectDns } from "./dns";
 import { emailChecks, inspectEmail } from "./email";
 import { inspectGeo, locateServers } from "./geo";
@@ -84,7 +84,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
   const { vulns, totals: vulnTotals, unavailable, lowConfidence, coverage } = await lookupVulns(techs, signal);
 
   const overHttps = !!probe && probe.finalUrl.startsWith("https://");
-  const checks = [
+  const checks = contextualize([
     ...buildChecks({
       tls,
       headers: probe?.headers ?? null,
@@ -97,14 +97,18 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     ...[cmsVersionCheck(techs)].filter((c) => c !== null),
     ...(wordpress ? wpChecks(wordpress) : []),
     ...reputationChecks(reputation),
-    check(
-      "security-txt", "headers", "security.txt", 2,
-      securityTxt ? "pass" : "warn",
-      securityTxt
-        ? "/.well-known/security.txt publicado (canal para reportar falhas)"
-        : "Sem /.well-known/security.txt: pesquisadores não têm um canal oficial para reportar falhas",
-    ),
-  ];
+    // opcional: útil, mas não é proteção; num site pequeno não deve pesar como um header de segurança
+    {
+      optional: true,
+      ...check(
+        "security-txt", "headers", "security.txt", 1,
+        securityTxt ? "pass" : "warn",
+        securityTxt
+          ? "/.well-known/security.txt publicado (canal para reportar falhas)"
+          : "Sem /.well-known/security.txt: pesquisadores não têm um canal oficial para reportar falhas",
+      ),
+    },
+  ], techs);
   const { score, grade, capReason } = computeScore(checks);
 
   return {

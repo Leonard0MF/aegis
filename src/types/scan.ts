@@ -31,6 +31,8 @@ export interface SecurityCheck {
    * CNAME órfão). "inferred": deduzido (ex.: CVE pela versão anunciada). Ausente = inferido.
    */
   confidence?: "confirmed" | "inferred";
+  /** boa prática opcional (ex.: security.txt, MTA-STS em site pequeno): aparece à parte no relatório */
+  optional?: boolean;
 }
 
 export interface TlsVersionSupport {

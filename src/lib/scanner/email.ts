@@ -218,13 +218,16 @@ export function emailChecks(e: EmailInfo, hasMx: boolean): SecurityCheck[] {
 
   if (hasMx) {
     out.push(
-      check(
-        "mta-sts", "email", "MTA-STS", 2,
-        e.mtaSts.record && e.mtaSts.mode === "enforce" ? "pass" : "warn",
-        !e.mtaSts.record
-          ? "Ausente: e-mails recebidos podem ser rebaixados para texto puro (downgrade STARTTLS)"
-          : `Política em modo ${e.mtaSts.mode ?? "desconhecido"}${e.mtaSts.mode === "enforce" ? "" : " (só enforce protege)"}`,
-      ),
+      {
+        optional: true, // boa prática; para site pequeno é opcional
+        ...check(
+          "mta-sts", "email", "MTA-STS", 1,
+          e.mtaSts.record && e.mtaSts.mode === "enforce" ? "pass" : "warn",
+          !e.mtaSts.record
+            ? "Ausente: e-mails recebidos podem ser rebaixados para texto puro (downgrade STARTTLS)"
+            : `Política em modo ${e.mtaSts.mode ?? "desconhecido"}${e.mtaSts.mode === "enforce" ? "" : " (só enforce protege)"}`,
+        ),
+      },
       check(
         "tls-rpt", "email", "TLS-RPT", 0, "info",
         e.tlsRpt

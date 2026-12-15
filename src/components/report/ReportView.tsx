@@ -38,7 +38,8 @@ const byPriority = (a: SecurityCheck, b: SecurityCheck) =>
 
 function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResult; nowMinute: number }) {
   const tier = scoreTier(r.score);
-  const open = r.checks.filter((c) => isOpen(c.status)).sort(byPriority);
+  const open = r.checks.filter((c) => isOpen(c.status) && !c.optional).sort(byPriority);
+  const optional = r.checks.filter((c) => isOpen(c.status) && c.optional);
   const fails = open.filter((c) => c.status === "fail").length;
   const kev = (r.vulns ?? []).filter((v) => v.kev);
   const diff = previous ? diffScans(previous, r) : null;
@@ -102,7 +103,7 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
           <H2>Recomendações (por prioridade)</H2>
           <ol className="space-y-3">
             {open.map((c, i) => {
-              const fix = remediationFor(c.id);
+              const fix = remediationFor(c, r);
               return (
                 <li key={c.id} className="flex gap-3 break-inside-avoid">
                   <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-slate-400">{i + 1}.</span>
@@ -118,6 +119,22 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
               );
             })}
           </ol>
+        </>
+      )}
+
+      {optional.length > 0 && (
+        <>
+          <H2>Recomendações opcionais</H2>
+          <p className="-mt-1 mb-2 text-[11px] text-slate-500">Boas práticas que não corrigem uma falha; para um site pequeno, podem esperar.</p>
+          <ul className="space-y-2">
+            {optional.map((c) => (
+              <li key={c.id} className="break-inside-avoid text-xs">
+                <p className="font-medium text-slate-900">{c.label}</p>
+                <p className="text-slate-600">{c.detail}</p>
+                <p className="text-slate-900">{remediationFor(c, r)}</p>
+              </li>
+            ))}
+          </ul>
         </>
       )}
 

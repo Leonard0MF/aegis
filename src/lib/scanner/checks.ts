@@ -157,6 +157,22 @@ function transportChecks(i: CheckInput): SecurityCheck[] {
   return out;
 }
 
+export const UNSAFE_INLINE = "permite scripts inline (unsafe-inline)";
+
+/**
+ * Ajustes que dependem do contexto do site (CMS detectado), aplicados depois da detecção de tecnologias.
+ * - CSP com unsafe-inline em WordPress: severidade baixa. Plugins e o editor dependem de scripts inline;
+ *   exigir nonce/hash quebraria o site, então o peso cai e a recomendação é endurecer o resto da política.
+ */
+export function contextualize(checks: SecurityCheck[], techs: { name: string; category: string }[]): SecurityCheck[] {
+  const wordpress = techs.some((t) => t.name === "WordPress");
+  return checks.map((c) =>
+    wordpress && c.id === "csp" && c.status === "warn" && c.detail.endsWith(UNSAFE_INLINE)
+      ? { ...c, weight: 3, detail: `${c.detail}: esperado em WordPress (plugins e editor usam scripts inline); risco baixo se o resto da política for restritivo` }
+      : c,
+  );
+}
+
 /**
  * O que importa numa CSP é o controle de scripts. 'unsafe-inline' é ignorado pelos navegadores quando há
  * nonce, hash ou 'strict-dynamic' (CSP nível 3). Em style-src, 'unsafe-inline' é risco baixo.
@@ -170,7 +186,7 @@ function cspWeakness(csp: string): string | null {
   const script = dirs.get("script-src") ?? dirs.get("default-src");
   if (!script) return "não restringe scripts (sem script-src nem default-src)";
   const protectedInline = script.some((v) => /^'(nonce-|sha256-|sha384-|sha512-|strict-dynamic')/.test(v));
-  if (script.includes("'unsafe-inline'") && !protectedInline) return "permite scripts inline (unsafe-inline)";
+  if (script.includes("'unsafe-inline'") && !protectedInline) return UNSAFE_INLINE;
   if (script.includes("'unsafe-eval'")) return "permite eval (unsafe-eval)";
   if (script.some((v) => v === "*" || v === "https:" || v === "http:" || v === "data:")) {
     return "aceita scripts de qualquer origem";
@@ -191,6 +207,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
       csp ? (cspIssue ? `Presente, mas ${cspIssue}` : "Política presente e restritiva para scripts") : "Header ausente",
     ),
   );
+
 
   const xfo = h.get("x-frame-options");
   const frameAncestors = /frame-ancestors/i.test(csp ?? "");
