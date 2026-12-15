@@ -7,6 +7,7 @@ import { compareVersions as cmp } from "./version";
 import { lookupWp, wpIndex } from "./wpvulns";
 import { bannerVulns, corroborated } from "@/lib/banner";
 import { coverageNote } from "@/lib/coverage";
+import { plural, word } from "@/lib/plural";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_TECH = 15;
@@ -222,7 +223,7 @@ export async function lookupVulns(
     const low = all?.filter((v) => v.confidence === "low") ?? [];
     if (low.length) {
       // auditoria: quantas CVEs "todas as versões" o NVD devolveu e foram postas de lado
-      console.info(`[vulns] ${targets[i].name} ${targets[i].version}: ${low.length} CVE(s) sem faixa de versão (baixa confiança): ${low.map((v) => v.id).join(", ")}`);
+      console.info(`[vulns] ${targets[i].name} ${targets[i].version}: ${plural(low.length, "CVE")} sem faixa de versão (baixa confiança): ${low.map((v) => v.id).join(", ")}`);
       lowConfidence.push(...low.map((v) => ({ ...v, kev: !!kev && [v.id, ...v.aliases].some((id) => kev.byId.has(id)) })));
     }
     if (!list) {
@@ -264,7 +265,7 @@ export function vulnChecks(
     ];
   }
   const low = totals.lowConfidence
-    ? ` · ${totals.lowConfidence} CVE${totals.lowConfidence === 1 ? "" : "s"} sem faixa de versão no NVD (baixa confiança, fora da nota)`
+    ? ` · ${plural(totals.lowConfidence, "CVE")} sem faixa de versão no NVD (baixa confiança, fora da nota)`
     : "";
   const missing =
     (unavailable.length ? ` · não consultado (bancos de CVE indisponíveis): ${unavailable.join(", ")}` : "") +
@@ -318,7 +319,7 @@ export function vulnChecks(
     check(
       "vulns", "vulns", "Vulnerabilidades conhecidas (CVE)", 10,
       crit || high ? "fail" : "warn",
-      [crit && `${crit} crítica(s)`, high && `${high} alta(s)`, rest && `${rest} média(s)/baixa(s)`].filter(Boolean).join(" · ") +
+      [crit && plural(crit, "crítica"), high && plural(high, "alta"), rest && `${rest} ${word(rest, "média ou baixa", "médias ou baixas")}`].filter(Boolean).join(" · ") +
         ` em ${[...new Set(vulns.map((v) => v.affects))].join(", ")}${note}${missing}`,
       undefined,
       "inferred", // deduzida da versão anunciada: pesa na média, não limita a nota

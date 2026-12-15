@@ -8,6 +8,7 @@ import { scoreTier } from "@/lib/assets";
 import { byDomain, certDaysLeft, diffScans, isOpen } from "@/lib/analytics";
 import { remediationFor } from "@/lib/remediation";
 import { coverageNote } from "@/lib/coverage";
+import { plural, word } from "@/lib/plural";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
 
 /** Tons para papel branco (os do app são para fundo escuro). */
@@ -63,12 +64,12 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
       <H2>Resumo executivo</H2>
       <div className="grid grid-cols-4 gap-3 text-center">
         {[
-          { v: fails, l: "falhas", c: fails ? "text-red-700" : "text-slate-900" },
-          { v: open.length - fails, l: "pontos de atenção", c: open.length - fails ? "text-amber-700" : "text-slate-900" },
-          { v: kev.length, l: "CVEs exploradas (KEV)", c: kev.length ? "text-red-700" : "text-slate-900" },
+          { v: fails, l: word(fails, "falha"), c: fails ? "text-red-700" : "text-slate-900" },
+          { v: open.length - fails, l: word(open.length - fails, "ponto de atenção", "pontos de atenção"), c: open.length - fails ? "text-amber-700" : "text-slate-900" },
+          { v: kev.length, l: word(kev.length, "CVE explorada (KEV)", "CVEs exploradas (KEV)"), c: kev.length ? "text-red-700" : "text-slate-900" },
           {
             v: certDays === null ? "—" : certDays,
-            l: r.tls ? "dias de certificado" : "sem HTTPS",
+            l: r.tls ? (certDays === null ? "dias de certificado" : word(certDays, "dia de certificado", "dias de certificado")) : "sem HTTPS",
             c: certDays === null || certDays < 30 ? "text-red-700" : "text-slate-900",
           },
         ].map((s) => (
@@ -81,14 +82,16 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
       <p className="mt-4 text-sm leading-relaxed text-slate-700">
         {open.length === 0
           ? "Nenhum problema aberto foi encontrado nas verificações realizadas."
-          : `Foram encontrados ${open.length} ${open.length === 1 ? "problema" : "problemas"}, ${fails} ${fails === 1 ? "deles grave" : "deles graves"}. `}
-        {r.capReason && <>A nota foi limitada porque {r.capReason.charAt(0).toLowerCase() + r.capReason.slice(1)}. </>}
+          : `${open.length === 1 ? "Foi encontrado 1 problema" : `Foram encontrados ${open.length} problemas`}${
+              fails === 0 ? ", nenhum grave" : open.length === 1 ? ", e ele é grave" : `, ${fails === 1 ? "1 deles grave" : `${fails} deles graves`}`
+            }. `}
+        {r.capReason && <>A nota foi limitada pelo achado grave “{r.capReason}”. </>}
         {r.vulnCoverage?.wordpress === "nvd" && <>Atenção: a {coverageNote(r.vulnCoverage)}. </>}
-        {kev.length > 0 && <>Há {kev.length} {kev.length === 1 ? "vulnerabilidade" : "vulnerabilidades"} com exploração ativa confirmada: trate primeiro. </>}
+        {kev.length > 0 && <>{kev.length === 1 ? "Há 1 vulnerabilidade" : `Há ${kev.length} vulnerabilidades`} do catálogo de exploração ativa (CISA KEV): trate primeiro. </>}
         {diff && (
           <>
-            Desde o scan anterior ({fmt(previous!.scannedAt)}), a nota {diff.scoreDelta === 0 ? "não mudou" : `${diff.scoreDelta > 0 ? "subiu" : "caiu"} ${Math.abs(diff.scoreDelta)} pontos`}
-            , com {diff.fixed.length} {diff.fixed.length === 1 ? "correção" : "correções"} e {diff.introduced.length} {diff.introduced.length === 1 ? "problema novo" : "problemas novos"}.
+            Desde o scan anterior ({fmt(previous!.scannedAt)}), a nota {diff.scoreDelta === 0 ? "não mudou" : `${diff.scoreDelta > 0 ? "subiu" : "caiu"} ${plural(Math.abs(diff.scoreDelta), "ponto")}`}
+            , com {plural(diff.fixed.length, "correção", "correções")} e {plural(diff.introduced.length, "problema novo", "problemas novos")}.
           </>
         )}
       </p>
@@ -168,11 +171,15 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
           return (
             <section key={cat} className="mb-4 break-inside-avoid">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{CATEGORY_LABEL[cat]}</h3>
-              <ul className="space-y-0.5">
+              <ul className="space-y-1">
                 {items.map((c) => (
-                  <li key={c.id} className="flex items-start justify-between gap-2 text-xs">
-                    <span>{c.label}</span>
-                    <Chip status={c.status} />
+                  <li key={c.id} className="text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <span>{c.label}</span>
+                      <Chip status={c.status} />
+                    </div>
+                    {/* evidência de cada verificação, inclusive as "Info" */}
+                    {c.detail && <p className="text-[10px] leading-snug text-slate-500 break-words">{c.detail}</p>}
                   </li>
                 ))}
               </ul>

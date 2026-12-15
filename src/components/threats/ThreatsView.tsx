@@ -9,6 +9,7 @@ import { buildAssets } from "@/lib/assets";
 import { useScanHistory } from "@/lib/storage/useScanHistory";
 import { getThreats, type KevItem, type ThreatFeed } from "@/lib/services/scanner";
 import type { Vulnerability } from "@/types/scan";
+import { plural } from "@/lib/plural";
 
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR");
 
@@ -108,7 +109,7 @@ export default function ThreatsView() {
           hint={exploited.length ? "corrija primeiro" : assets.length ? "nenhuma encontrada" : "escaneie um domínio"}
           tone={exploited.length ? "text-bad" : "text-ok"}
         />
-        <Stat label="CVEs nos seus ativos" value={totalCves} hint={`em ${affectedDomains} de ${assets.length} domínios`} tone={totalCves ? "text-warn" : "text-fg"} />
+        <Stat label="CVEs nos seus ativos" value={totalCves} hint={`em ${affectedDomains} de ${plural(assets.length, "domínio")}`} tone={totalCves ? "text-warn" : "text-fg"} />
         <Stat label="Novas no catálogo" value={feed ? feed.last30 : "…"} hint={feed ? `${feed.last7} nos últimos 7 dias` : "carregando"} />
         <Stat label="Usadas por ransomware" value={feed ? feed.ransomware : "…"} hint={feed ? `de ${feed.total} no catálogo` : "carregando"} />
       </div>
@@ -127,7 +128,7 @@ export default function ThreatsView() {
             </p>
           ) : exposures.length === 0 ? (
             <p className="px-4 sm:px-5 pb-5 text-sm text-ok">
-              Nenhuma CVE conhecida nas versões detectadas dos seus {assets.length} domínios.
+              Nenhuma CVE conhecida nas versões detectadas {assets.length === 1 ? "do seu domínio" : `dos seus ${assets.length} domínios`}.
             </p>
           ) : (
             <ul className="max-h-[36rem] overflow-y-auto">

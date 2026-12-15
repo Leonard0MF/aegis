@@ -111,7 +111,7 @@ async function urlhaus(domain: string): Promise<ReputationEntry> {
     if (j.query_status === "no_results") return { ...base, status: "clean" };
     if (j.query_status !== "ok") return { ...base, status: "unavailable", detail: j.query_status };
     const online = j.urls?.filter((u) => u.url_status === "online").length ?? 0;
-    return { ...base, status: "listed", detail: `${j.url_count ?? "?"} URL(s) de malware registradas, ${online} online` };
+    return { ...base, status: "listed", detail: `${j.url_count ?? "?"} URL${j.url_count === "1" ? "" : "s"} de malware registrada${j.url_count === "1" ? "" : "s"}, ${online} online` };
   } catch {
     return { ...base, status: "unavailable", detail: "Sem resposta" };
   }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { CheckCategory, SecurityCheck } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { plural } from "@/lib/plural";
 
 interface SecurityStatusProps {
   checks?: SecurityCheck[];
@@ -59,7 +60,7 @@ export default function SecurityStatus({
             {" · "}
             <span className="text-warn">{count("warn")} atenção</span>
             {" · "}
-            <span className="text-bad">{count("fail")} falhas</span>
+            <span className="text-bad">{plural(count("fail"), "falha")}</span>
           </span>
         ) : (
           "TLS, headers, e-mail, CVEs e reputação"

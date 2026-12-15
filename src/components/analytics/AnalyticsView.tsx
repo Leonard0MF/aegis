@@ -21,6 +21,7 @@ import {
   staleDomains,
 } from "@/lib/analytics";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
+import { plural } from "@/lib/plural";
 
 const SELECT =
   "rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-fg outline-none focus:border-accent/50 max-w-full";
@@ -212,7 +213,7 @@ function CommonIssues({ scans, domain }: { scans: ScanResult[]; domain: string |
   return (
     <Panel
       title={domain ? "Problemas mais persistentes" : "Falhas mais comuns"}
-      subtitle={domain ? `Em quantos dos ${total} scans de ${domain} cada problema apareceu` : `Último scan de cada um dos ${total} domínios`}
+      subtitle={domain ? `Em quantos dos ${plural(total, "scan")} de ${domain} cada problema apareceu` : `Último scan de cada um dos ${plural(total, "domínio")}`}
     >
       {issues.length === 0 ? (
         <Empty>Nenhum problema aberto.</Empty>
@@ -260,7 +261,7 @@ function CommonIssues({ scans, domain }: { scans: ScanResult[]; domain: string |
                 <li
                   key={c.category}
                   className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-2 text-xs"
-                  title={`${CATEGORY_LABEL[c.category]}: ${c.fail} falhas · ${c.warn} atenção · ${c.pass} ok`}
+                  title={`${CATEGORY_LABEL[c.category]}: ${plural(c.fail, "falha")} · ${plural(c.warn, "atenção", "atenções")} · ${c.pass} ok`}
                 >
                   <span className="truncate text-muted">{CATEGORY_LABEL[c.category]}</span>
                   <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -311,7 +312,7 @@ function Deadlines({ latest, nowMinute }: { latest: ScanResult[]; nowMinute: num
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-fg">{c.domain}</span>
                       <span className={`shrink-0 tabular-nums ${c.daysLeft < 0 ? "text-bad" : c.daysLeft < 30 ? "text-warn" : "text-muted"}`}>
-                        {c.daysLeft < 0 ? `venceu há ${-c.daysLeft} d` : `${c.daysLeft} dias`}
+                        {c.daysLeft < 0 ? `venceu há ${-c.daysLeft} d` : plural(c.daysLeft, "dia")}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 rounded-full bg-panel-2">

@@ -88,6 +88,12 @@ export interface EmailInfo {
     inheritedFrom?: string;
   };
   dkim: string[];
+  /** quantos seletores DKIM foram consultados */
+  dkimTried?: number;
+  /** provedores de e-mail reconhecidos pelo MX/SPF e se o seletor padrão deles é conhecido */
+  mailProviders?: { name: string; selectors: string[]; fixed: boolean }[];
+  /** domínio consultado (para citar os registros nos textos) */
+  domain?: string;
   mtaSts: { record: boolean; mode: string | null };
   tlsRpt: boolean;
   dnssec: boolean | null;

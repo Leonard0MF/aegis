@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ScanDetails";
 import { KevBadge, SeverityBadge } from "./Severity";
 import { coverageNote } from "@/lib/coverage";
 import { bannerVulns } from "@/lib/banner";
+import { plural } from "@/lib/plural";
 
 const CATEGORY: Record<Technology["category"], string> = {
   server: "Servidor",
@@ -39,7 +40,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
         totals && totals.total > 0 ? (
           <span className="flex items-center gap-1.5 text-xs tabular-nums">
             {totals.kev > 0 && <span className="text-bad font-medium">{totals.kev} explorada{totals.kev > 1 ? "s" : ""}</span>}
-            <span className="text-dim">{totals.total} CVEs</span>
+            <span className="text-dim">{plural(totals.total, "CVE")}</span>
           </span>
         ) : undefined
       }
@@ -78,10 +79,10 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
           {totals && totals.total > 0 ? (
             <div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mb-2 tabular-nums">
-                {totals.critical > 0 && <span className="text-bad">{totals.critical} críticas</span>}
-                {totals.high > 0 && <span className="text-bad/80">{totals.high} altas</span>}
-                {totals.medium > 0 && <span className="text-warn">{totals.medium} médias</span>}
-                {totals.low > 0 && <span className="text-info">{totals.low} baixas</span>}
+                {totals.critical > 0 && <span className="text-bad">{plural(totals.critical, "crítica")}</span>}
+                {totals.high > 0 && <span className="text-bad/80">{plural(totals.high, "alta")}</span>}
+                {totals.medium > 0 && <span className="text-warn">{plural(totals.medium, "média")}</span>}
+                {totals.low > 0 && <span className="text-info">{plural(totals.low, "baixa")}</span>}
                 {totals.total > vulns.length && <span className="text-dim">· mostrando as {vulns.length} mais graves</span>}
               </div>
               <ul className="divide-y divide-line/60 rounded-xl ring-1 ring-inset ring-line overflow-hidden">

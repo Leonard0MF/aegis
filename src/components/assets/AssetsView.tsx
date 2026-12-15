@@ -12,6 +12,7 @@ import { scanDomain } from "@/lib/services/scanner";
 import { removeDomain, saveScan } from "@/lib/storage/scanHistory";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
 import { certDaysLeft } from "@/lib/analytics";
+import { plural } from "@/lib/plural";
 
 /** dias até o vencimento contados a partir de agora (0 no servidor: usa o valor do dia do scan) */
 const daysLeft = (a: Asset, nowMinute: number) =>
@@ -36,7 +37,7 @@ function certInfo(a: Asset, nowMinute: number): { text: string; tone: string } {
   const days = daysLeft(a, nowMinute);
   if (days < 0) return { text: "Expirado", tone: "text-bad" };
   if (!tls.valid) return { text: "Inválido", tone: "text-bad" };
-  return { text: `${days} dias`, tone: days < 30 ? "text-warn" : "text-muted" };
+  return { text: plural(days, "dia"), tone: days < 30 ? "text-warn" : "text-muted" };
 }
 
 function needsCertAttention(a: Asset, nowMinute: number) {
@@ -136,7 +137,7 @@ function AssetRow({
         <div>
           <p className="text-[11px] text-dim lg:hidden">Problemas</p>
           <p className="text-sm tabular-nums">
-            <span className={asset.fails ? "text-bad" : "text-dim"}>{asset.fails} falhas</span>
+            <span className={asset.fails ? "text-bad" : "text-dim"}>{plural(asset.fails, "falha")}</span>
             <span className="text-dim"> · </span>
             <span className={asset.warns ? "text-warn" : "text-dim"}>{asset.warns}</span>
           </p>

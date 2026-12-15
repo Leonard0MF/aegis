@@ -5,6 +5,7 @@ import type {
   SecurityCheck,
   TlsInfo,
 } from "@/types/scan";
+import { plural } from "@/lib/plural";
 
 export interface CheckInput {
   tls: TlsInfo | null;
@@ -51,8 +52,8 @@ function tlsChecks(t: TlsInfo | null): SecurityCheck[] {
       "tls-expiry", "tls", "Validade do certificado", 8,
       t.daysRemaining < 0 ? "fail" : t.daysRemaining < 30 ? "warn" : "pass",
       t.daysRemaining < 0
-        ? `Expirou há ${-t.daysRemaining} dias`
-        : `Expira em ${t.daysRemaining} dias`,
+        ? `Expirou há ${plural(-t.daysRemaining, "dia")}`
+        : `Expira em ${plural(t.daysRemaining, "dia")}`,
     ),
   );
 
@@ -108,7 +109,9 @@ function tlsChecks(t: TlsInfo | null): SecurityCheck[] {
     out.push(
       check(
         "tls-ocsp", "tls", "OCSP stapling", 0, "info",
-        t.ocspStapled ? "Ativo (revogação verificada sem consultar a CA)" : "Inativo",
+        t.ocspStapled
+          ? "Ativo: o servidor entrega a resposta OCSP no handshake (revogação verificada sem consultar a CA)"
+          : "Inativo: o servidor não entregou resposta OCSP no handshake; o navegador consulta a CA (ou ignora a revogação)",
       ),
     );
   }
@@ -239,7 +242,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
 function cookieChecks(h: Headers | null): SecurityCheck[] {
   const cookies = h?.getSetCookie() ?? [];
   if (cookies.length === 0) {
-    return [check("cookies", "cookies", "Cookies", 0, "info", "Nenhum cookie definido na resposta")];
+    return [check("cookies", "cookies", "Cookies", 0, "info", "Nenhum cookie definido na resposta da página inicial (Set-Cookie ausente)")];
   }
   const missing = (flag: RegExp) =>
     cookies.filter((c) => !flag.test(c)).map((c) => c.split("=")[0].trim());
@@ -249,11 +252,27 @@ function cookieChecks(h: Headers | null): SecurityCheck[] {
   const noSameSite = missing(/;\s*samesite=/i);
   const list = (names: string[]) => names.slice(0, 4).join(", ") + (names.length > 4 ? "…" : "");
 
+  // evidência: cada cookie com as flags que tem (e as que faltam)
+  const flags = (c: string) => {
+    const name = c.split("=")[0].trim();
+    const same = /;\s*samesite=([a-z]+)/i.exec(c)?.[1];
+    const parts = [
+      /;\s*secure/i.test(c) ? "Secure" : "sem Secure",
+      /;\s*httponly/i.test(c) ? "HttpOnly" : "sem HttpOnly",
+      same ? `SameSite=${same}` : "sem SameSite",
+    ];
+    return `${name} (${parts.join(", ")})`;
+  };
+
   return [
+    check(
+      "cookies", "cookies", "Cookies", 0, "info",
+      `${plural(cookies.length, "cookie definido", "cookies definidos")} na página inicial: ${cookies.slice(0, 8).map(flags).join(" · ")}${cookies.length > 8 ? " · …" : ""}`,
+    ),
     check(
       "cookie-secure", "cookies", "Cookies com Secure", 4,
       noSecure.length ? "fail" : "pass",
-      noSecure.length ? `Sem Secure: ${list(noSecure)}` : `${cookies.length} cookie(s) com Secure`,
+      noSecure.length ? `Sem Secure: ${list(noSecure)}` : cookies.length === 1 ? "O cookie tem Secure" : `Os ${cookies.length} cookies têm Secure`,
     ),
     check(
       "cookie-httponly", "cookies", "Cookies com HttpOnly", 3,

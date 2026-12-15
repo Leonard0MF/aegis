@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import type { ScanResult, Subdomain } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
+import { plural } from "@/lib/plural";
 
 interface Props {
   data?: ScanResult;
@@ -43,7 +44,7 @@ export default function SurfacePanel({ data, running, error, onRun }: Props) {
       title="Superfície de ataque"
       subtitle={
         s
-          ? `${s.total} subdomínios em Certificate Transparency · ${s.analyzed} analisados · ${live} ativos · fonte: ${s.source}`
+          ? `${plural(s.total, "subdomínio")} em Certificate Transparency · ${plural(s.analyzed, "analisado")} · ${plural(live, "ativo")} · fonte: ${s.source}`
           : "Subdomínios públicos e risco de subdomain takeover"
       }
       actions={

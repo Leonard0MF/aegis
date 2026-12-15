@@ -7,6 +7,7 @@ import { normalizeDomain } from "@/lib/domainName";
 import { clearHistory, importHistory, lastWriteStatus, readRaw } from "@/lib/storage/scanHistory";
 import { useScanHistory } from "@/lib/storage/useScanHistory";
 import { resetSettings, updateSettings, useSettings } from "@/lib/storage/settings";
+import { plural } from "@/lib/plural";
 
 const BTN =
   "inline-flex items-center gap-2 rounded-xl border border-line bg-panel-2/60 px-3 py-2 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40";
@@ -128,7 +129,7 @@ function HistoryData() {
     try {
       if (file.size > 5_000_000) throw new Error("Arquivo grande demais (máx. 5 MB)");
       const { added, invalid } = importHistory(await file.text());
-      setMsg({ text: `${added} ${added === 1 ? "scan importado" : "scans importados"}${invalid ? ` · ${invalid} inválido(s) ignorado(s)` : ""}`, ok: true });
+      setMsg({ text: `${added} ${added === 1 ? "scan importado" : "scans importados"}${invalid ? ` · ${plural(invalid, "inválido ignorado", "inválidos ignorados")}` : ""}`, ok: true });
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Falha ao importar", ok: false });
     } finally {
@@ -160,7 +161,7 @@ function HistoryData() {
         </p>
       ) : write.dropped > 0 ? (
         <p role="status" className="mt-1.5 text-xs text-warn">
-          Armazenamento do navegador cheio: {write.dropped} scan(s) mais antigo(s) foram removidos para salvar o último.
+          Armazenamento do navegador cheio: {write.dropped === 1 ? "1 scan mais antigo foi removido" : `${write.dropped} scans mais antigos foram removidos`} para salvar o último.
         </p>
       ) : null}
 

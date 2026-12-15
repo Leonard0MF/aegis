@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, Server, ShieldCheck } from "lucide-react";
 import type { ScanResult } from "@/types/scan";
+import { plural } from "@/lib/plural";
 
 interface StatsCardsProps {
   data?: ScanResult;
@@ -33,7 +34,7 @@ export default function StatsCards({ data, isLoading, onOpenIssues }: StatsCards
     {
       title: "Problemas abertos",
       value: data ? String(fails + warns) : "–",
-      sub: data ? `${fails} falhas · ${warns} atenção${canOpen ? " · ver →" : ""}` : "Sem dados",
+      sub: data ? `${plural(fails, "falha")} · ${plural(warns, "atenção", "atenções")}${canOpen ? " · ver →" : ""}` : "Sem dados",
       onClick: canOpen ? onOpenIssues : undefined,
       tone: !data ? "neutral" : fails > 0 ? "bad" : warns > 0 ? "warn" : "ok",
       icon: AlertTriangle,
@@ -49,7 +50,7 @@ export default function StatsCards({ data, isLoading, onOpenIssues }: StatsCards
     {
       title: "Destino",
       value: data ? data.ip : "–",
-      sub: data ? `${data.redirects.length} redirect(s) · ${data.durationMs} ms` : "Sem dados",
+      sub: data ? `${plural(data.redirects.length, "redirect")} · ${data.durationMs} ms` : "Sem dados",
       tone: "neutral",
       icon: Server,
     },
