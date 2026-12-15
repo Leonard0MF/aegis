@@ -5,6 +5,7 @@ import { isPrivateIp } from "@/lib/validators";
 import { check } from "./checks";
 import { request } from "./http";
 import { pool } from "./pool";
+import { plural } from "@/lib/plural";
 
 const MAX_ANALYZED = 60;
 const CONCURRENCY = 10;
@@ -222,8 +223,9 @@ export function surfaceChecks(s: SurfaceInfo): SecurityCheck[] {
       takeovers.length ? "fail" : "pass",
       takeovers.length
         ? `${takeovers.map((d) => `${d.name} (${d.takeover!.service})`).slice(0, 4).join(", ")}: um atacante pode assumir o subdomínio e servir conteúdo com o seu nome`
-        : `${s.analyzed} de ${s.total} subdomínios analisados, nenhum CNAME órfão`,
+        : `${s.analyzed} de ${plural(s.total, "subdomínio")} analisados, nenhum CNAME órfão`,
       takeovers.length ? 30 : undefined,
+      takeovers.length ? "confirmed" : undefined,
     ),
   ];
   if (internal.length) {
@@ -238,7 +240,7 @@ export function surfaceChecks(s: SurfaceInfo): SecurityCheck[] {
     check(
       "sensitive-subs", "surface", "Subdomínios sensíveis expostos", 0, "info",
       interesting.length
-        ? `${interesting.map((d) => d.name).slice(0, 6).join(", ")}${interesting.length > 6 ? "…" : ""}: confirme se deveriam ser públicos`
+        ? `${interesting.slice(0, 6).map((d) => `${d.name} (${d.ips[0]}${d.cname ? `, CNAME ${d.cname}` : ""})`).join(", ")}${interesting.length > 6 ? ` e mais ${interesting.length - 6}` : ""}: respondem na internet; confirme se deveriam ser públicos`
         : "Nenhum subdomínio de staging/admin/dev respondendo",
     ),
   );

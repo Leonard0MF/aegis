@@ -10,11 +10,14 @@ export type CheckCategory =
   | "vulns"
   | "reputation"
   | "surface"
+  | "cms"
   | "exposure";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 
 export type Grade = "A" | "B" | "C" | "D" | "F";
+
+export type Confidence = "confirmed" | "observed" | "inferred" | "inconclusive";
 
 export interface SecurityCheck {
   id: string;
@@ -23,8 +26,20 @@ export interface SecurityCheck {
   status: CheckStatus;
   detail: string;
   weight: number;
-  /** achado grave: a nota final não passa deste valor */
+  /** achado grave: a nota final não passa deste valor (só vale com confidence "confirmed", ver scoring.ts) */
   cap?: number;
+  /**
+   * De onde vem a certeza do achado:
+   * - "observed": lido direto de uma resposta pública (DNS, headers, TLS, páginas): DMARC, SPF, CAA…
+   * - "inferred": deduzido, não visto (ex.: CVE pela versão anunciada);
+   * - "confirmed": evidência coletada que basta para limitar a nota (conteúdo de arquivo validado,
+   *   blocklist, porta aberta, CNAME órfão; ver scoring.ts);
+   * - "inconclusive": a ausência não pode ser provada (ex.: DKIM, cujo seletor não é enumerável).
+   * Ausente = scan salvo antes desta classificação; a interface mostra "—", nunca "inferido".
+   */
+  confidence?: Confidence;
+  /** boa prática opcional (ex.: security.txt, MTA-STS em site pequeno): aparece à parte no relatório */
+  optional?: boolean;
 }
 
 export interface TlsVersionSupport {
@@ -82,6 +97,12 @@ export interface EmailInfo {
     inheritedFrom?: string;
   };
   dkim: string[];
+  /** quantos seletores DKIM foram consultados */
+  dkimTried?: number;
+  /** provedores de e-mail reconhecidos pelo MX/SPF e se o seletor padrão deles é conhecido */
+  mailProviders?: { name: string; selectors: string[]; fixed: boolean }[];
+  /** domínio consultado (para citar os registros nos textos) */
+  domain?: string;
   mtaSts: { record: boolean; mode: string | null };
   tlsRpt: boolean;
   dnssec: boolean | null;
@@ -92,9 +113,14 @@ export interface EmailInfo {
 export interface Technology {
   name: string;
   version?: string;
-  category: "server" | "language" | "framework" | "cms" | "library" | "cdn" | "hosting";
+  category: "server" | "language" | "framework" | "cms" | "plugin" | "theme" | "library" | "cdn" | "hosting";
   /** de onde veio a detecção (header, meta, script…) */
   evidence: string;
+  /**
+   * Onde a versão apareceu (ex.: "meta generator", "?ver= em /wp-includes/", "feed RSS").
+   * Mais de uma fonte concordando = versão corroborada (ver scoring.ts).
+   */
+  versionSources?: string[];
 }
 
 export interface Vulnerability {
@@ -109,6 +135,11 @@ export interface Vulnerability {
   /** está no catálogo CISA KEV (exploração ativa confirmada) */
   kev: boolean;
   url: string;
+  /**
+   * "low": o NVD lista o produto como vulnerável sem nenhuma faixa de versão ("todas as versões").
+   * Fica num balde à parte para auditoria: sempre inferido, não entra nos totais nem na nota.
+   */
+  confidence?: "low";
 }
 
 export interface VulnTotals {
@@ -118,6 +149,46 @@ export interface VulnTotals {
   high: number;
   medium: number;
   low: number;
+  /** CVEs de baixa confiança (sem faixa de versão no NVD), fora dos totais acima */
+  lowConfidence?: number;
+}
+
+export interface VulnCoverage {
+  /**
+   * "wordfence": core, plugins e temas consultados no índice da Wordfence Intelligence.
+   * "nvd": sem índice; só o core foi consultado (no NVD) e a cobertura de plugins/temas é limitada.
+   */
+  wordpress: "wordfence" | "nvd";
+  /** data dos dados do índice */
+  updated?: string | null;
+}
+
+export interface WpComponent {
+  slug: string;
+  /** do ?ver= dos assets: costuma ser a versão do plugin/tema, mas é inferência */
+  version?: string;
+}
+
+/** Checagens passivas de WordPress (GET em URLs públicas conhecidas, sem wordlist) */
+export interface WpInfo {
+  /** raiz do WordPress no site (pode ser uma subpasta) */
+  root: string;
+  plugins: WpComponent[];
+  themes: WpComponent[];
+  users: {
+    /** por onde a lista de usuários vazou */
+    exposed: ("rest" | "author")[];
+    /** total informado pela API REST (X-WP-Total) ou quantos foram vistos */
+    count: number;
+    /** logins/slugs; mascarados (ad***) se o domínio não foi verificado */
+    logins: string[];
+    masked: boolean;
+  };
+  xmlrpc: boolean;
+  readme: boolean;
+  license: boolean;
+  debugLog: boolean;
+  uploadsListing: boolean;
 }
 
 export interface ReputationEntry {
@@ -215,6 +286,11 @@ export interface ScanResult {
   /** até 15 CVEs por tecnologia (as mais graves); os totais reais ficam em vulnTotals */
   vulns?: Vulnerability[];
   vulnTotals?: VulnTotals;
+  wordpress?: WpInfo;
+  /** de onde vieram as vulnerabilidades de WordPress (scans antigos não têm este campo) */
+  vulnCoverage?: VulnCoverage;
+  /** CVEs sem faixa de versão no NVD (baixa confiança, até 20): não afetam a nota */
+  vulnsLowConfidence?: Vulnerability[];
   reputation?: ReputationEntry[];
   securityTxt?: boolean;
   surface?: SurfaceInfo;

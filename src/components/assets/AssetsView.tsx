@@ -12,6 +12,7 @@ import { scanDomain } from "@/lib/services/scanner";
 import { removeDomain, saveScan } from "@/lib/storage/scanHistory";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
 import { certDaysLeft } from "@/lib/analytics";
+import { plural } from "@/lib/plural";
 
 /** dias até o vencimento contados a partir de agora (0 no servidor: usa o valor do dia do scan) */
 const daysLeft = (a: Asset, nowMinute: number) =>
@@ -36,7 +37,7 @@ function certInfo(a: Asset, nowMinute: number): { text: string; tone: string } {
   const days = daysLeft(a, nowMinute);
   if (days < 0) return { text: "Expirado", tone: "text-bad" };
   if (!tls.valid) return { text: "Inválido", tone: "text-bad" };
-  return { text: `${days} dias`, tone: days < 30 ? "text-warn" : "text-muted" };
+  return { text: plural(days, "dia"), tone: days < 30 ? "text-warn" : "text-muted" };
 }
 
 function needsCertAttention(a: Asset, nowMinute: number) {
@@ -48,8 +49,8 @@ function needsCertAttention(a: Asset, nowMinute: number) {
 
 function SummaryCard({ icon: Icon, label, value, sub, tone }: { icon: LucideIcon; label: string; value: string; sub: string; tone: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-panel/90 p-4 sm:p-5 flex gap-4 items-start min-w-0">
-      <span className="hidden sm:inline-flex rounded-xl p-2.5 bg-info/10 text-info">
+    <div className="rounded-lg border border-line bg-panel/90 p-4 sm:p-5 flex gap-4 items-start min-w-0">
+      <span className="hidden sm:inline-flex rounded-md p-2.5 bg-info/10 text-info">
         <Icon size={18} strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
@@ -136,7 +137,7 @@ function AssetRow({
         <div>
           <p className="text-[11px] text-dim lg:hidden">Problemas</p>
           <p className="text-sm tabular-nums">
-            <span className={asset.fails ? "text-bad" : "text-dim"}>{asset.fails} falhas</span>
+            <span className={asset.fails ? "text-bad" : "text-dim"}>{plural(asset.fails, "falha")}</span>
             <span className="text-dim"> · </span>
             <span className={asset.warns ? "text-warn" : "text-dim"}>{asset.warns}</span>
           </p>
@@ -317,7 +318,7 @@ export default function AssetsView() {
               <button
                 type="button"
                 onClick={() => (cancelBulk.current = true)}
-                className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg"
+                className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg"
               >
                 <RefreshCw size={16} className="animate-spin text-accent" />
                 <span className="tabular-nums">{bulk.done}/{bulk.total}</span>
@@ -328,7 +329,7 @@ export default function AssetsView() {
                 type="button"
                 onClick={rescanAll}
                 disabled={busy.size > 0 || adding}
-                className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40"
+                className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40"
               >
                 <RefreshCw size={16} />
                 <span className="hidden sm:inline">Reescanear todos</span>
@@ -338,7 +339,7 @@ export default function AssetsView() {
       </header>
 
       {summary.n === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line-strong bg-panel/60 px-6 py-16 text-center">
+        <div className="rounded-lg border border-dashed border-line-strong bg-panel/60 px-6 py-16 text-center">
           <Boxes size={28} className="mx-auto text-dim" strokeWidth={1.5} />
           <p className="text-sm text-fg mt-3">Nenhum ativo ainda</p>
           <p className="text-xs text-dim mt-1">Escaneie um domínio no campo acima e ele aparece aqui.</p>
@@ -379,7 +380,7 @@ export default function AssetsView() {
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-fg outline-none focus:border-accent/50"
+                  className="rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-fg outline-none focus:border-line-strong"
                 >
                   {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
                     <option key={k} value={k}>
@@ -392,7 +393,7 @@ export default function AssetsView() {
             bodyClassName="!px-0 !pb-0"
           >
             <div className="px-4 pb-3">
-              <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-1.5 focus-within:border-accent/50">
+              <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-1.5 focus-within:border-line-strong">
                 <Search size={14} className="text-dim" />
                 <input
                   type="search"

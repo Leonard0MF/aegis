@@ -97,8 +97,6 @@ export const PATHS: Probe[] = [
   { path: "/package.json", label: "package.json público (dependências e versões)", severity: "low", match: (r) => notHtml(r) && /"dependencies"\s*:/.test(r.body) },
   { path: "/phpmyadmin/", label: "phpMyAdmin acessível pela internet", severity: "high", match: (r) => /phpMyAdmin/i.test(r.body) && /pma_|phpmyadmin\.css|<title>phpMyAdmin/i.test(r.body) },
   { path: "/adminer.php", label: "Adminer acessível pela internet", severity: "high", match: (r) => /adminer/i.test(r.body) && /<title>.*Adminer/i.test(r.body) },
-  { path: "/wp-json/wp/v2/users", label: "WordPress lista usuários publicamente", severity: "medium", match: (r) => notHtml(r) && /^\[\s*\{"id":\d+,"name"/.test(r.body) },
-  { path: "/xmlrpc.php", label: "WordPress xmlrpc.php ativo (força bruta amplificada)", severity: "low", match: (r) => /XML-RPC server accepts POST requests only/i.test(r.body) },
 ];
 
 /** `skipPorts`: provedor da CDN/hospedagem compartilhada; nesse caso só os arquivos do site são testados. */
@@ -129,7 +127,8 @@ export async function runActive(
 
   // listagem de diretório em pastas comuns
   if (!catchAll) {
-    for (const dir of ["/uploads/", "/backup/", "/files/", "/wp-content/uploads/"]) {
+    // /wp-content/uploads/ fica nas checagens passivas de WordPress (wordpress.ts)
+    for (const dir of ["/uploads/", "/backup/", "/files/"]) {
       const r = await request(new URL(origin + dir), { maxBody: 16384, timeoutMs: 6000 });
       if (r?.status === 200 && /<title>Index of \//i.test(r.body)) {
         exposed.push({ path: dir, label: "Listagem de diretório ativa", severity: "medium", status: 200 });
@@ -148,7 +147,7 @@ export async function runActive(
     portsTested: skipPorts ? 0 : PORTS.length,
     ...(skipPorts ? { portsSkipped: skipPorts } : {}),
     exposed,
-    pathsTested: PATHS.length + 4,
+    pathsTested: PATHS.length + 3,
   };
 }
 
@@ -169,6 +168,7 @@ export function activeChecks(a: ActiveInfo): SecurityCheck[] {
         ? a.exposed.map((e) => `${e.path} (${e.label})`).slice(0, 5).join(" · ")
         : `${a.pathsTested} caminhos testados, nada exposto`,
       crit.length ? CAP.critical : high.length ? CAP.high : undefined,
+      a.exposed.length ? "confirmed" : undefined, // cada caminho só conta se o conteúdo bateu com a assinatura
     ),
   );
 
@@ -192,6 +192,7 @@ export function activeChecks(a: ActiveInfo): SecurityCheck[] {
         ? `Abertas para a internet: ${dangerous.map((p) => `${p.port} ${p.service}`).join(", ")}`
         : `${a.portsTested} portas testadas; abertas: ${a.ports.map((p) => p.port).join(", ") || "nenhuma além do esperado"}`,
       critPorts.length ? 40 : undefined,
+      dangerous.length ? "confirmed" : undefined,
     ),
   );
   return out;

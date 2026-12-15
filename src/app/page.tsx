@@ -5,12 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileText, Globe2, X } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
-import SecurityScore from "@/components/SecurityScore";
-import StatsCards from "@/components/StatsCards";
+import ScoreSummary from "@/components/overview/ScoreSummary";
+import FindingsTable from "@/components/overview/FindingsTable";
+import InfraTable from "@/components/overview/InfraTable";
 import SecurityStatus from "@/components/SecurityStatus";
 import DomainScanner from "@/components/DomainScanner";
 import { DnsDetails, TlsDetails } from "@/components/ScanDetails";
-import ServerMap, { Legend, ServerList, scanKey } from "@/components/ServerMap";
+import { Legend, ServerList, scanKey } from "@/components/ServerMap";
 import Globe, { createCamera, type GlobeCamera } from "@/components/globe/Globe";
 import Panel from "@/components/ui/Panel";
 import VulnsPanel from "@/components/deep/VulnsPanel";
@@ -48,28 +49,12 @@ export default function Home() {
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isSelfScan, setIsSelfScan] = useState(false);
   const booted = useRef(false);
-  const slotRef = useRef<HTMLDivElement>(null);
   const camera = useRef<GlobeCamera>(createCamera()); // rotação compartilhada: painel ↔ tela cheia
   const mapTimer = useRef<number | undefined>(undefined);
   /** scan cuja superfície está sendo mapeada (uma etapa de um scan antigo não mexe no indicador do atual) */
   const [surfaceKey, setSurfaceKey] = useState<string | null>(null);
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const [flashIssues, setFlashIssues] = useState(false);
-  const flashTimer = useRef<number | undefined>(undefined);
-
-  /** card "Problemas abertos": filtra a lista e rola até ela */
-  const openIssues = useCallback(() => {
-    setIssuesOnly(true);
-    const el = document.getElementById("verificacoes");
-    el?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
-    setFlashIssues(true);
-    window.clearTimeout(flashTimer.current);
-    flashTimer.current = window.setTimeout(() => setFlashIssues(false), 1400);
-  }, []);
   /** scan exibido agora: etapas em segundo plano só aplicam o resultado se ele ainda for o mesmo */
   const current = useRef<ScanResult | null>(null);
 
@@ -117,8 +102,9 @@ export default function Home() {
     [patch],
   );
 
+  /** o mapa cresce a partir do botão "Mapa" e volta para ele ao fechar */
   const slotRect = (): Rect | null => {
-    const r = slotRef.current?.getBoundingClientRect();
+    const r = document.getElementById("map-toggle")?.getBoundingClientRect();
     return r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
   };
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -168,10 +154,7 @@ export default function Home() {
   }, [mapState, closeMap]);
 
   useEffect(
-    () => () => {
-      window.clearTimeout(mapTimer.current);
-      window.clearTimeout(flashTimer.current);
-    },
+    () => () => window.clearTimeout(mapTimer.current),
     [],
   );
 
@@ -253,9 +236,9 @@ export default function Home() {
                   "Escaneando…"
                 ) : scanResult ? (
                   <>
-                    <span className="text-fg">{scanResult.domain}</span>
+                    <span className="font-mono text-fg">{scanResult.domain}</span>
                     {isSelfScan && (
-                      <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] text-accent ring-1 ring-inset ring-accent/20">
+                      <span className="rounded border border-line px-1.5 py-px text-[11px] text-muted">
                         auto-diagnóstico
                       </span>
                     )}
@@ -281,18 +264,19 @@ export default function Home() {
                   href={`/report?d=${encodeURIComponent(scanResult.domain)}`}
                   aria-label={`Relatório de ${scanResult.domain}`}
                   title="Relatório (PDF)"
-                  className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
+                  className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
                 >
                   <FileText size={16} />
                   <span className="hidden sm:inline">Relatório</span>
                 </Link>
               )}
               <button
+                id="map-toggle"
                 type="button"
                 onClick={mapActive ? closeMap : openMap}
                 aria-label={mapActive ? "Fechar mapa" : "Abrir mapa"}
                 aria-pressed={mapActive}
-                className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
+                className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
               >
                 {mapActive ? <X size={16} /> : <Globe2 size={16} />}
                 <span className="hidden sm:inline">{mapActive ? "Fechar mapa" : "Mapa"}</span>
@@ -307,68 +291,34 @@ export default function Home() {
               mapActive ? "opacity-0 pointer-events-none" : ""
             }`}
           >
-            <StatsCards data={scanResult ?? undefined} isLoading={loading} onOpenIssues={openIssues} />
+            <ScoreSummary data={scanResult ?? undefined} isLoading={loading} />
 
-            {/*
-              Duas colunas independentes no xl (assim o globo não deixa um vazio embaixo dele).
-              Abaixo do xl as colunas viram "contents" e os blocos seguem a ordem do mobile via order-*.
-            */}
-            <div className="flex flex-col gap-4 xl:grid xl:grid-cols-3 xl:items-start">
-              <div className="contents xl:block xl:col-span-2 xl:space-y-4 min-w-0">
-                <div className="order-1 xl:order-none grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Coluna esquerda: define a altura da linha */}
-                  <div className="space-y-4 min-w-0">
-                    <SecurityScore
-                      score={scanResult?.score}
-                      grade={scanResult?.grade}
-                      capReason={scanResult?.capReason}
-                      isLoading={loading}
-                    />
-                    <TlsDetails data={scanResult ?? undefined} isLoading={loading} />
-                    <DnsDetails data={scanResult ?? undefined} isLoading={loading} />
-                  </div>
-                  {/* Coluna direita: no desktop acompanha a altura da esquerda e rola por dentro */}
-                  <div className="relative min-w-0 md:min-h-[500px] scroll-mt-4">
-                    <SecurityStatus
-                      id="verificacoes"
-                      checks={scanResult?.checks}
-                      isLoading={loading}
-                      onlyIssues={issuesOnly}
-                      onOnlyIssuesChange={setIssuesOnly}
-                      className={`md:absolute md:inset-0 scroll-mt-4 transition-shadow duration-500 ${
-                        flashIssues ? "ring-2 ring-accent/60" : ""
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* Análise aprofundada */}
-                <div className="order-3 xl:order-none space-y-4 min-w-0">
-                  <VulnsPanel key={`v-${dataKey}`} data={scanResult ?? undefined} isLoading={loading} />
-                  <SurfacePanel
-                    key={`s-${dataKey}`}
-                    data={loading ? undefined : scanResult ?? undefined}
-                    running={!!scanResult && surfaceKey === scanKey(scanResult)}
-                    error={surfaceError}
-                    onRun={() => scanResult && void runSurface(scanResult)}
-                  />
-                </div>
+            {/* Achados (o que fazer primeiro) à esquerda; contexto do alvo à direita */}
+            <div className="grid gap-4 xl:grid-cols-3 xl:items-start">
+              <div className="xl:col-span-2 space-y-4 min-w-0">
+                <FindingsTable data={scanResult ?? undefined} isLoading={loading} />
+                <VulnsPanel key={`v-${dataKey}`} data={scanResult ?? undefined} isLoading={loading} />
+                <SurfacePanel
+                  key={`s-${dataKey}`}
+                  data={loading ? undefined : scanResult ?? undefined}
+                  running={!!scanResult && surfaceKey === scanKey(scanResult)}
+                  error={surfaceError}
+                  onRun={() => scanResult && void runSurface(scanResult)}
+                />
               </div>
-
-              <div className="contents xl:block xl:space-y-4 min-w-0">
-                <div className="order-2 xl:order-none min-w-0">
-                  <ServerMap
-                    data={scanResult ?? undefined}
-                    isLoading={loading}
-                    slotRef={slotRef}
-                    camera={camera}
-                    globeHidden={mapState !== "closed"}
-                  />
-                </div>
-                <div className="order-4 xl:order-none space-y-4 min-w-0">
-                  <ActivePanel key={`a-${scanResult?.domain ?? ""}`} data={loading ? undefined : scanResult ?? undefined} onResult={applyActive} />
-                  <ReputationPanel data={scanResult ?? undefined} isLoading={loading} />
-                </div>
+              <div className="space-y-4 min-w-0">
+                <InfraTable data={scanResult ?? undefined} isLoading={loading} />
+                <SecurityStatus
+                  id="verificacoes"
+                  checks={scanResult?.checks}
+                  isLoading={loading}
+                  onlyIssues={issuesOnly}
+                  onOnlyIssuesChange={setIssuesOnly}
+                />
+                <TlsDetails data={scanResult ?? undefined} isLoading={loading} />
+                <DnsDetails data={scanResult ?? undefined} isLoading={loading} />
+                <ActivePanel key={`a-${scanResult?.domain ?? ""}`} data={loading ? undefined : scanResult ?? undefined} onResult={applyActive} />
+                <ReputationPanel data={scanResult ?? undefined} isLoading={loading} />
               </div>
             </div>
           </div>
@@ -381,7 +331,7 @@ export default function Home() {
           <Panel
             title={scanResult ? scanResult.domain : "Mapa global"}
             subtitle="Arraste para girar · Esc para fechar"
-            className="w-full bg-panel/95"
+            className="w-full"
             bodyClassName="overflow-y-auto space-y-3"
           >
             <Legend />

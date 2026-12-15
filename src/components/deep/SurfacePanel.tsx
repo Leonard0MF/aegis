@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import type { ScanResult, Subdomain } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
+import { plural } from "@/lib/plural";
 
 interface Props {
   data?: ScanResult;
@@ -43,7 +44,7 @@ export default function SurfacePanel({ data, running, error, onRun }: Props) {
       title="Superfície de ataque"
       subtitle={
         s
-          ? `${s.total} subdomínios em Certificate Transparency · ${s.analyzed} analisados · ${live} ativos · fonte: ${s.source}`
+          ? `${plural(s.total, "subdomínio")} em Certificate Transparency · ${plural(s.analyzed, "analisado")} · ${plural(live, "ativo")} · fonte: ${s.source}`
           : "Subdomínios públicos e risco de subdomain takeover"
       }
       actions={
@@ -75,7 +76,7 @@ export default function SurfacePanel({ data, running, error, onRun }: Props) {
       ) : (
         <div className="space-y-3">
           {takeovers.length > 0 && (
-            <div role="alert" className="rounded-xl bg-bad/10 ring-1 ring-inset ring-bad/30 p-3 space-y-1.5">
+            <div role="alert" className="rounded-md bg-bad/10 ring-1 ring-inset ring-bad/30 p-3 space-y-1.5">
               <p className="text-sm font-medium text-bad">
                 {takeovers.length} subdomínio{takeovers.length > 1 ? "s" : ""} pode{takeovers.length > 1 ? "m" : ""} ser sequestrado{takeovers.length > 1 ? "s" : ""}
               </p>
@@ -100,10 +101,10 @@ export default function SurfacePanel({ data, running, error, onRun }: Props) {
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filtrar subdomínios"
                   aria-label="Filtrar subdomínios"
-                  className="w-full rounded-lg border border-line bg-panel-2/60 px-3 py-1.5 text-sm text-fg placeholder:text-dim outline-none focus:border-accent/50"
+                  className="w-full rounded-lg border border-line bg-panel-2/60 px-3 py-1.5 text-sm text-fg placeholder:text-dim outline-none focus:border-line-strong"
                 />
               )}
-              <ul className="divide-y divide-line/60 rounded-xl ring-1 ring-inset ring-line overflow-hidden">
+              <ul className="divide-y divide-line/60 rounded-md ring-1 ring-inset ring-line overflow-hidden">
                 {shown.map((d) => (
                   <li
                     key={d.name}
@@ -120,7 +121,7 @@ export default function SurfacePanel({ data, running, error, onRun }: Props) {
                 ))}
               </ul>
               {!filter && subs.length > COLLAPSED && (
-                <button type="button" onClick={() => setExpanded((x) => !x)} className="text-xs text-accent hover:underline">
+                <button type="button" onClick={() => setExpanded((x) => !x)} className="text-xs text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg">
                   {expanded ? "Mostrar menos" : `Mostrar todos (${subs.length})`}
                 </button>
               )}

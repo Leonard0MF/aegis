@@ -1,3 +1,5 @@
+import type { ScanResult, SecurityCheck } from "@/types/scan";
+
 /** Como corrigir cada verificação (texto curto para relatórios). Chave = id do SecurityCheck. */
 export const REMEDIATION: Record<string, string> = {
   /* TLS */
@@ -36,6 +38,15 @@ export const REMEDIATION: Record<string, string> = {
   dkim: "Ative a assinatura DKIM no provedor de e-mail e publique a chave no DNS.",
   "mta-sts": "Publique MTA-STS (_mta-sts TXT + política em https://mta-sts.<domínio>/.well-known/mta-sts.txt).",
   "tls-rpt": "Publique _smtp._tls com rua= para receber relatórios de falhas de TLS na entrega de e-mail.",
+  /* CMS */
+  "cms-version":
+    "Mantenha o CMS atualizado (é o que de fato protege) e pare de anunciar a versão: remova a meta generator e o <generator> do feed (no WordPress, filtro the_generator retornando vazio), bloqueie readme.html no servidor e, se possível, tire o ?ver= dos assets de /wp-includes/.",
+  "wp-users": "Bloqueie a listagem de usuários para visitantes: restrinja /wp-json/wp/v2/users a usuários autenticados (plugin de segurança ou filtro rest_endpoints) e impeça o redirecionamento de /?author=N. Use logins diferentes do nome público e 2FA.",
+  "wp-xmlrpc": "Se nada usa XML-RPC (app móvel antigo, Jetpack), bloqueie xmlrpc.php no servidor ou desative por plugin.",
+  "wp-debug-log": "Desative WP_DEBUG_LOG em produção, apague wp-content/debug.log e bloqueie *.log no servidor. Revise o log para ver se vazou alguma credencial e, se sim, troque-a.",
+  "wp-uploads-listing": "Desative a listagem de diretórios (Options -Indexes no Apache, autoindex off no nginx) ou coloque um index.php vazio em uploads/.",
+  "wp-default-files": "Apague ou bloqueie readme.html e license.txt na raiz do WordPress (voltam a cada atualização: automatize).",
+  "wp-components": "Remova plugins e temas que não usa e mantenha os demais atualizados.",
   /* vulnerabilidades */
   vulns: "Atualize as bibliotecas e servidores afetados para a versão corrigida indicada em cada CVE.",
   "vulns-kev": "Prioridade máxima: estas CVEs estão sendo exploradas ativamente (CISA KEV). Atualize imediatamente.",
@@ -51,4 +62,42 @@ export const REMEDIATION: Record<string, string> = {
   "open-ports": "Feche no firewall as portas que não precisam estar expostas à internet.",
 };
 
-export const remediationFor = (id: string) => REMEDIATION[id] ?? REMEDIATION[id.split(":")[0]] ?? null;
+const byId = (id: string) => REMEDIATION[id] ?? REMEDIATION[id.split(":")[0]] ?? null;
+
+/**
+ * Recomendação para um check, ajustada ao contexto do scan (CMS, política atual, porte do site).
+ * Sem `r`, devolve o texto genérico.
+ */
+export function remediationFor(c: Pick<SecurityCheck, "id" | "detail">, r?: Pick<ScanResult, "tech" | "email">): string | null {
+  const wordpress = r?.tech?.some((t) => t.name === "WordPress");
+  switch (c.id) {
+    case "csp":
+      if (wordpress && /unsafe-inline/.test(c.detail)) {
+        return (
+          "Em WordPress, trocar 'unsafe-inline' por nonce/hash em script-src costuma quebrar plugins e o editor. " +
+          "Mantenha-o por ora e endureça o resto da política: object-src 'none', base-uri 'self', form-action 'self', " +
+          "frame-ancestors 'self' e script-src limitado aos domínios que o site realmente usa (sem *, https: ou data:). " +
+          "Publique primeiro como Content-Security-Policy-Report-Only para ver o que quebraria."
+        );
+      }
+      break;
+    case "dmarc": {
+      const d = r?.email?.dmarc;
+      const policy = d?.inheritedFrom ? (d.subdomainPolicy ?? d.policy) : d?.policy;
+      if ((d?.record && policy === "none") || /^Política none/.test(c.detail)) {
+        return (
+          (d && !d.reporting ? "Adicione rua=mailto:… ao registro para receber os relatórios agregados. " : "") +
+          "Antes de subir para quarantine/reject, confirme nos relatórios que SPF e DKIM passam alinhados com o seu domínio " +
+          "para todos os serviços que enviam em seu nome (caixa de e-mail, newsletter, emissor de nota fiscal, CRM, site). " +
+          "Senão, e-mails legítimos vão para o spam ou são recusados. Depois suba em etapas: quarantine com pct=25, 50, 100 e, por fim, reject."
+        );
+      }
+      break;
+    }
+    case "security-txt":
+      return "Opcional para sites pequenos: publique /.well-known/security.txt (RFC 9116) com Contact (e-mail de segurança) e Expires, para quem achar uma falha saber a quem avisar.";
+    case "mta-sts":
+      return "Opcional para sites pequenos: MTA-STS obriga TLS na entrega de e-mails para o seu domínio. Vale a pena se o e-mail é crítico; exige o registro _mta-sts e a política em https://mta-sts.<domínio>/.well-known/mta-sts.txt.";
+  }
+  return byId(c.id);
+}

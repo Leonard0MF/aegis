@@ -7,9 +7,10 @@ import { normalizeDomain } from "@/lib/domainName";
 import { clearHistory, importHistory, lastWriteStatus, readRaw } from "@/lib/storage/scanHistory";
 import { useScanHistory } from "@/lib/storage/useScanHistory";
 import { resetSettings, updateSettings, useSettings } from "@/lib/storage/settings";
+import { plural } from "@/lib/plural";
 
 const BTN =
-  "inline-flex items-center gap-2 rounded-xl border border-line bg-panel-2/60 px-3 py-2 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40";
+  "inline-flex items-center gap-2 rounded-md border border-line bg-panel-2/60 px-3 py-2 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40";
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -72,7 +73,7 @@ function Preferences() {
               onChange={(e) => { setTarget(e.target.value); setMsg(null); }}
               onKeyDown={(e) => e.key === "Enter" && saveTarget()}
               placeholder="github.com (padrão)"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-canvas/60 px-3 py-2 text-sm text-fg outline-none placeholder:text-dim focus:border-accent/50"
+              className="min-w-0 flex-1 rounded-md border border-line bg-canvas/60 px-3 py-2 text-sm text-fg outline-none placeholder:text-dim focus:border-line-strong"
             />
             <button type="button" onClick={saveTarget} className={BTN}>Salvar</button>
           </div>
@@ -128,7 +129,7 @@ function HistoryData() {
     try {
       if (file.size > 5_000_000) throw new Error("Arquivo grande demais (máx. 5 MB)");
       const { added, invalid } = importHistory(await file.text());
-      setMsg({ text: `${added} ${added === 1 ? "scan importado" : "scans importados"}${invalid ? ` · ${invalid} inválido(s) ignorado(s)` : ""}`, ok: true });
+      setMsg({ text: `${added} ${added === 1 ? "scan importado" : "scans importados"}${invalid ? ` · ${plural(invalid, "inválido ignorado", "inválidos ignorados")}` : ""}`, ok: true });
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Falha ao importar", ok: false });
     } finally {
@@ -144,7 +145,7 @@ function HistoryData() {
           { v: domains, l: domains === 1 ? "domínio" : "domínios" },
           { v: bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(0)} KB`, l: "usados" },
         ].map((s) => (
-          <div key={s.l} className="rounded-xl border border-line/70 bg-canvas/40 px-2 py-2.5">
+          <div key={s.l} className="rounded-md border border-line/70 bg-canvas/40 px-2 py-2.5">
             <p className="font-mono text-xl tabular-nums text-fg">{s.v}</p>
             <p className="text-[11px] text-dim">{s.l}</p>
           </div>
@@ -160,7 +161,7 @@ function HistoryData() {
         </p>
       ) : write.dropped > 0 ? (
         <p role="status" className="mt-1.5 text-xs text-warn">
-          Armazenamento do navegador cheio: {write.dropped} scan(s) mais antigo(s) foram removidos para salvar o último.
+          Armazenamento do navegador cheio: {write.dropped === 1 ? "1 scan mais antigo foi removido" : `${write.dropped} scans mais antigos foram removidos`} para salvar o último.
         </p>
       ) : null}
 
@@ -177,7 +178,7 @@ function HistoryData() {
             <button
               type="button"
               onClick={() => { clearHistory(); setConfirm(false); setMsg({ text: "Histórico apagado", ok: true }); }}
-              className="inline-flex items-center gap-2 rounded-xl border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad hover:bg-bad/20"
+              className="inline-flex items-center gap-2 rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad hover:bg-bad/20"
             >
               <Trash2 size={15} /> Confirmar: apagar {history.length}
             </button>

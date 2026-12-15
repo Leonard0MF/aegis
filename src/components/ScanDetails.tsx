@@ -2,6 +2,7 @@
 
 import type { ScanResult } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
+import { plural } from "@/lib/plural";
 
 interface DetailsProps {
   data?: ScanResult;
@@ -69,7 +70,7 @@ export function TlsDetails({ data, isLoading }: DetailsProps) {
             {fmtDate(tls.validFrom)} → {fmtDate(tls.validTo)}
             <span className="text-dim">
               {" "}
-              ({tls.daysRemaining < 0 ? `expirou há ${-tls.daysRemaining} dias` : `${tls.daysRemaining} dias restantes`})
+              ({tls.daysRemaining < 0 ? `expirou há ${plural(-tls.daysRemaining, "dia")}` : `${plural(tls.daysRemaining, "dia restante", "dias restantes")}`})
             </span>
           </Row>
           <Row label="Protocolo">

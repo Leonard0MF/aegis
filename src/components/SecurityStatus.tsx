@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { CheckCategory, SecurityCheck } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { plural } from "@/lib/plural";
 
 interface SecurityStatusProps {
   checks?: SecurityCheck[];
@@ -27,11 +28,12 @@ export const CATEGORY_LABEL: Record<CheckCategory, string> = {
   vulns: "Vulnerabilidades",
   reputation: "Reputação",
   surface: "Superfície de ataque",
+  cms: "WordPress / CMS",
   exposure: "Exposição (testes ativos)",
 };
 
 export const CATEGORY_ORDER: CheckCategory[] = [
-  "exposure", "vulns", "surface", "reputation", "tls", "transport", "headers", "cookies", "email", "dns",
+  "exposure", "vulns", "cms", "surface", "reputation", "tls", "transport", "headers", "cookies", "email", "dns",
 ];
 
 export default function SecurityStatus({
@@ -58,7 +60,7 @@ export default function SecurityStatus({
             {" · "}
             <span className="text-warn">{count("warn")} atenção</span>
             {" · "}
-            <span className="text-bad">{count("fail")} falhas</span>
+            <span className="text-bad">{plural(count("fail"), "falha")}</span>
           </span>
         ) : (
           "TLS, headers, e-mail, CVEs e reputação"
@@ -107,7 +109,7 @@ export default function SecurityStatus({
                 <p className="text-[11px] font-medium uppercase tracking-wider text-dim mb-1.5">
                   {CATEGORY_LABEL[cat]}
                 </p>
-                <ul className="divide-y divide-line/70 rounded-xl border border-line/70 bg-canvas/40">
+                <ul className="divide-y divide-line/70 rounded-md border border-line/70 bg-canvas/40">
                   {items.map((c) => (
                     <li key={c.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">

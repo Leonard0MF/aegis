@@ -5,6 +5,7 @@ import type {
   SecurityCheck,
   TlsInfo,
 } from "@/types/scan";
+import { plural } from "@/lib/plural";
 
 export interface CheckInput {
   tls: TlsInfo | null;
@@ -25,8 +26,10 @@ export function check(
   status: CheckStatus,
   detail: string,
   cap?: number,
+  /** padrão "observed": a maioria dos checks lê DNS, headers ou respostas públicas diretamente */
+  confidence: NonNullable<SecurityCheck["confidence"]> = "observed",
 ): SecurityCheck {
-  return cap === undefined ? { id, category, label, weight, status, detail } : { id, category, label, weight, status, detail, cap };
+  return { id, category, label, weight, status, detail, ...(cap !== undefined ? { cap } : {}), confidence };
 }
 
 function tlsChecks(t: TlsInfo | null): SecurityCheck[] {
@@ -46,8 +49,8 @@ function tlsChecks(t: TlsInfo | null): SecurityCheck[] {
       "tls-expiry", "tls", "Validade do certificado", 8,
       t.daysRemaining < 0 ? "fail" : t.daysRemaining < 30 ? "warn" : "pass",
       t.daysRemaining < 0
-        ? `Expirou há ${-t.daysRemaining} dias`
-        : `Expira em ${t.daysRemaining} dias`,
+        ? `Expirou há ${plural(-t.daysRemaining, "dia")}`
+        : `Expira em ${plural(t.daysRemaining, "dia")}`,
     ),
   );
 
@@ -103,7 +106,9 @@ function tlsChecks(t: TlsInfo | null): SecurityCheck[] {
     out.push(
       check(
         "tls-ocsp", "tls", "OCSP stapling", 0, "info",
-        t.ocspStapled ? "Ativo (revogação verificada sem consultar a CA)" : "Inativo",
+        t.ocspStapled
+          ? "Ativo: o servidor entrega a resposta OCSP no handshake (revogação verificada sem consultar a CA)"
+          : "Inativo: o servidor não entregou resposta OCSP no handshake; o navegador consulta a CA (ou ignora a revogação)",
       ),
     );
   }
@@ -149,6 +154,22 @@ function transportChecks(i: CheckInput): SecurityCheck[] {
   return out;
 }
 
+export const UNSAFE_INLINE = "permite scripts inline (unsafe-inline)";
+
+/**
+ * Ajustes que dependem do contexto do site (CMS detectado), aplicados depois da detecção de tecnologias.
+ * - CSP com unsafe-inline em WordPress: severidade baixa. Plugins e o editor dependem de scripts inline;
+ *   exigir nonce/hash quebraria o site, então o peso cai e a recomendação é endurecer o resto da política.
+ */
+export function contextualize(checks: SecurityCheck[], techs: { name: string; category: string }[]): SecurityCheck[] {
+  const wordpress = techs.some((t) => t.name === "WordPress");
+  return checks.map((c) =>
+    wordpress && c.id === "csp" && c.status === "warn" && c.detail.endsWith(UNSAFE_INLINE)
+      ? { ...c, weight: 3, detail: `${c.detail}: esperado em WordPress (plugins e editor usam scripts inline); risco baixo se o resto da política for restritivo` }
+      : c,
+  );
+}
+
 /**
  * O que importa numa CSP é o controle de scripts. 'unsafe-inline' é ignorado pelos navegadores quando há
  * nonce, hash ou 'strict-dynamic' (CSP nível 3). Em style-src, 'unsafe-inline' é risco baixo.
@@ -162,7 +183,7 @@ function cspWeakness(csp: string): string | null {
   const script = dirs.get("script-src") ?? dirs.get("default-src");
   if (!script) return "não restringe scripts (sem script-src nem default-src)";
   const protectedInline = script.some((v) => /^'(nonce-|sha256-|sha384-|sha512-|strict-dynamic')/.test(v));
-  if (script.includes("'unsafe-inline'") && !protectedInline) return "permite scripts inline (unsafe-inline)";
+  if (script.includes("'unsafe-inline'") && !protectedInline) return UNSAFE_INLINE;
   if (script.includes("'unsafe-eval'")) return "permite eval (unsafe-eval)";
   if (script.some((v) => v === "*" || v === "https:" || v === "http:" || v === "data:")) {
     return "aceita scripts de qualquer origem";
@@ -183,6 +204,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
       csp ? (cspIssue ? `Presente, mas ${cspIssue}` : "Política presente e restritiva para scripts") : "Header ausente",
     ),
   );
+
 
   const xfo = h.get("x-frame-options");
   const frameAncestors = /frame-ancestors/i.test(csp ?? "");
@@ -224,7 +246,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
     check(
       "info-leak", "headers", "Exposição de versão do servidor", 3,
       leaks.length ? "warn" : "pass",
-      leaks.length ? leaks.map(([n, v]) => `${n}: ${v}`).join(" · ") : "Nenhuma versão de software exposta",
+      leaks.length ? leaks.map(([n, v]) => `${n}: ${v}`).join(" · ") : "Nenhuma versão de software nos headers da resposta",
     ),
   );
 
@@ -234,7 +256,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
 function cookieChecks(h: Headers | null): SecurityCheck[] {
   const cookies = h?.getSetCookie() ?? [];
   if (cookies.length === 0) {
-    return [check("cookies", "cookies", "Cookies", 0, "info", "Nenhum cookie definido na resposta")];
+    return [check("cookies", "cookies", "Cookies", 0, "info", "Nenhum cookie definido na resposta da página inicial (Set-Cookie ausente)")];
   }
   const missing = (flag: RegExp) =>
     cookies.filter((c) => !flag.test(c)).map((c) => c.split("=")[0].trim());
@@ -244,11 +266,27 @@ function cookieChecks(h: Headers | null): SecurityCheck[] {
   const noSameSite = missing(/;\s*samesite=/i);
   const list = (names: string[]) => names.slice(0, 4).join(", ") + (names.length > 4 ? "…" : "");
 
+  // evidência: cada cookie com as flags que tem (e as que faltam)
+  const flags = (c: string) => {
+    const name = c.split("=")[0].trim();
+    const same = /;\s*samesite=([a-z]+)/i.exec(c)?.[1];
+    const parts = [
+      /;\s*secure/i.test(c) ? "Secure" : "sem Secure",
+      /;\s*httponly/i.test(c) ? "HttpOnly" : "sem HttpOnly",
+      same ? `SameSite=${same}` : "sem SameSite",
+    ];
+    return `${name} (${parts.join(", ")})`;
+  };
+
   return [
+    check(
+      "cookies", "cookies", "Cookies", 0, "info",
+      `${plural(cookies.length, "cookie definido", "cookies definidos")} na página inicial: ${cookies.slice(0, 8).map(flags).join(" · ")}${cookies.length > 8 ? " · …" : ""}`,
+    ),
     check(
       "cookie-secure", "cookies", "Cookies com Secure", 4,
       noSecure.length ? "fail" : "pass",
-      noSecure.length ? `Sem Secure: ${list(noSecure)}` : `${cookies.length} cookie(s) com Secure`,
+      noSecure.length ? `Sem Secure: ${list(noSecure)}` : cookies.length === 1 ? "O cookie tem Secure" : `Os ${cookies.length} cookies têm Secure`,
     ),
     check(
       "cookie-httponly", "cookies", "Cookies com HttpOnly", 3,

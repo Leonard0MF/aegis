@@ -6,12 +6,17 @@ import type { ScanResult, Technology } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
 import { KevBadge, SeverityBadge } from "./Severity";
+import { coverageNote } from "@/lib/coverage";
+import { bannerVulns } from "@/lib/banner";
+import { plural } from "@/lib/plural";
 
 const CATEGORY: Record<Technology["category"], string> = {
   server: "Servidor",
   language: "Linguagem",
   framework: "Framework",
   cms: "CMS",
+  plugin: "Plugin WordPress",
+  theme: "Tema WordPress",
   library: "Biblioteca JS",
   cdn: "CDN",
   hosting: "Hospedagem",
@@ -25,17 +30,17 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
   const totals = data?.vulnTotals;
   const tech = data?.tech ?? [];
   const shown = expanded ? vulns : vulns.slice(0, COLLAPSED);
-  const fromBanner = tech.some((t) => t.version && (t.category === "server" || t.category === "language" || t.category === "cms"));
+  const fromBanner = bannerVulns(tech, vulns);
 
   return (
     <Panel
       title="Vulnerabilidades conhecidas"
-      subtitle="Tecnologias detectadas cruzadas com OSV, NVD e CISA KEV"
+      subtitle="Tecnologias detectadas cruzadas com OSV, NVD, Wordfence Intelligence e CISA KEV"
       actions={
         totals && totals.total > 0 ? (
           <span className="flex items-center gap-1.5 text-xs tabular-nums">
             {totals.kev > 0 && <span className="text-bad font-medium">{totals.kev} explorada{totals.kev > 1 ? "s" : ""}</span>}
-            <span className="text-dim">{totals.total} CVEs</span>
+            <span className="text-dim">{plural(totals.total, "CVE")}</span>
           </span>
         ) : undefined
       }
@@ -74,13 +79,13 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
           {totals && totals.total > 0 ? (
             <div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mb-2 tabular-nums">
-                {totals.critical > 0 && <span className="text-bad">{totals.critical} críticas</span>}
-                {totals.high > 0 && <span className="text-bad/80">{totals.high} altas</span>}
-                {totals.medium > 0 && <span className="text-warn">{totals.medium} médias</span>}
-                {totals.low > 0 && <span className="text-info">{totals.low} baixas</span>}
+                {totals.critical > 0 && <span className="text-bad">{plural(totals.critical, "crítica")}</span>}
+                {totals.high > 0 && <span className="text-bad/80">{plural(totals.high, "alta")}</span>}
+                {totals.medium > 0 && <span className="text-warn">{plural(totals.medium, "média")}</span>}
+                {totals.low > 0 && <span className="text-info">{plural(totals.low, "baixa")}</span>}
                 {totals.total > vulns.length && <span className="text-dim">· mostrando as {vulns.length} mais graves</span>}
               </div>
-              <ul className="divide-y divide-line/60 rounded-xl ring-1 ring-inset ring-line overflow-hidden">
+              <ul className="divide-y divide-line/60 rounded-md ring-1 ring-inset ring-line overflow-hidden">
                 {shown.map((v) => (
                   <li key={`${v.affects}-${v.id}`} className="px-3 py-2.5 bg-panel-2/40">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -106,7 +111,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
                 <button
                   type="button"
                   onClick={() => setExpanded((x) => !x)}
-                  className="mt-2 text-xs text-accent hover:underline"
+                  className="mt-2 text-xs text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg"
                 >
                   {expanded ? "Mostrar menos" : `Mostrar todas (${vulns.length})`}
                 </button>
@@ -123,6 +128,12 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
             tech.some((t) => t.version) && (
               <p className="text-sm text-ok">Nenhuma CVE conhecida para as versões detectadas.</p>
             )
+          )}
+
+          {data.vulnCoverage && (
+            <p className={`text-[11px] leading-relaxed ${data.vulnCoverage.wordpress === "nvd" ? "text-warn" : "text-dim"}`}>
+              {coverageNote(data.vulnCoverage).replace(/^./, (c) => c.toUpperCase())}.
+            </p>
           )}
         </div>
       )}

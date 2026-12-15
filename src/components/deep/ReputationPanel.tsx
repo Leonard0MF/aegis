@@ -1,12 +1,13 @@
 import type { ReputationEntry, ScanResult } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
+import { plural } from "@/lib/plural";
 
 const STATUS: Record<ReputationEntry["status"], { label: string; cls: string }> = {
   clean: { label: "Limpo", cls: "text-ok" },
   listed: { label: "Listado", cls: "text-bad font-medium" },
   unavailable: { label: "Indisponível", cls: "text-dim" },
-  not_configured: { label: "Sem chave", cls: "text-dim" },
+  not_configured: { label: "Não configurado", cls: "text-warn" },
 };
 
 export default function ReputationPanel({ data, isLoading }: { data?: ScanResult; isLoading: boolean }) {
@@ -16,7 +17,7 @@ export default function ReputationPanel({ data, isLoading }: { data?: ScanResult
     <Panel
       title="Reputação"
       subtitle="Listas de bloqueio de spam, phishing e malware"
-      actions={rep ? <span className={`text-xs ${listed ? "text-bad" : "text-ok"}`}>{listed ? `${listed} lista(s)` : "Limpo"}</span> : undefined}
+      actions={rep ? <span className={`text-xs ${listed ? "text-bad" : "text-ok"}`}>{listed ? plural(listed, "lista") : "Limpo"}</span> : undefined}
     >
       {isLoading ? (
         <Skeleton rows={4} />

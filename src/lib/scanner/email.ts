@@ -2,12 +2,47 @@ import dns from "node:dns/promises";
 import type { DnsInfo, EmailInfo, SecurityCheck } from "@/types/scan";
 import { check } from "./checks";
 import { request } from "./http";
+import { plural } from "@/lib/plural";
 
-/** Seletores DKIM mais comuns (Google, Microsoft 365, Mailchimp, SES, Zoho…). */
+/** Seletores DKIM genéricos, testados sempre. */
 const DKIM_SELECTORS = [
   "google", "selector1", "selector2", "default", "k1", "k2", "s1", "s2",
   "dkim", "mail", "smtp", "mandrill", "zoho", "protonmail", "fm1", "amazonses",
 ];
+
+/**
+ * Provedores reconhecidos pelo MX ou pelos include: do SPF, com os seletores que eles usam.
+ * `fixed`: o provedor usa sempre esses seletores, então não achar chave neles quer dizer que o DKIM não
+ * foi ativado lá. Sem `fixed`, o seletor é escolhido pelo cliente e não achar não prova nada.
+ */
+export const MAIL_PROVIDERS: { name: string; mx?: RegExp; spf?: RegExp; selectors: string[]; fixed: boolean }[] = [
+  { name: "Google Workspace", mx: /(^|\.)(google|googlemail)\.com\.?$/i, spf: /_spf\.google\.com/i, selectors: ["google"], fixed: true },
+  { name: "Microsoft 365", mx: /\.mail\.protection\.outlook\.com\.?$/i, spf: /spf\.protection\.outlook\.com/i, selectors: ["selector1", "selector2"], fixed: true },
+  { name: "Proton Mail", mx: /(^|\.)protonmail\.ch\.?$/i, spf: /_spf\.protonmail\.ch/i, selectors: ["protonmail", "protonmail2", "protonmail3"], fixed: true },
+  { name: "Fastmail", mx: /(^|\.)messagingengine\.com\.?$/i, spf: /spf\.messagingengine\.com/i, selectors: ["fm1", "fm2", "fm3"], fixed: true },
+  { name: "Zoho Mail", mx: /(^|\.)zoho(mail)?\.(com|eu|in)\.?$/i, spf: /zoho\.(com|eu|in)/i, selectors: ["zmail", "zoho"], fixed: false },
+  { name: "Mailgun", mx: /(^|\.)mailgun\.org\.?$/i, spf: /mailgun\.org/i, selectors: ["mx", "k1", "smtp", "pic"], fixed: false },
+  { name: "SendGrid", spf: /sendgrid\.net/i, selectors: ["s1", "s2", "smtpapi"], fixed: false },
+  { name: "Mailchimp/Mandrill", spf: /(servers\.mcsv\.net|spf\.mandrillapp\.com)/i, selectors: ["k1", "k2", "k3", "mandrill"], fixed: false },
+  // a Hostinger usa hostingermail-a/-b/-c hoje; hostingermail1-3, default e hostinger em contas antigas
+  {
+    name: "Hostinger",
+    mx: /(^|\.)hostinger\.(com|io)\.?$/i,
+    spf: /hostinger\.(com|io)/i,
+    selectors: ["hostingermail-a", "hostingermail-b", "hostingermail-c", "hostingermail1", "hostingermail2", "hostingermail3", "default", "hostinger"],
+    fixed: false,
+  },
+  { name: "Amazon SES", mx: /amazonaws\.com\.?$/i, spf: /amazonses\.com/i, selectors: [], fixed: false },
+];
+
+/** Registro DKIM com chave: "p=" vazio é chave revogada (RFC 6376 §3.6.1), não conta. */
+export const hasDkimKey = (r: string) => /(^|;)\s*p=\s*[A-Za-z0-9+/]/i.test(r);
+
+export function mailProviders(mx: string[], spf: string | null): EmailInfo["mailProviders"] {
+  return MAIL_PROVIDERS.filter((p) => (p.mx && mx.some((h) => p.mx!.test(h))) || (p.spf && spf && p.spf.test(spf))).map(
+    ({ name, selectors, fixed }) => ({ name, selectors, fixed }),
+  );
+}
 
 const txt = (name: string) =>
   dns.resolveTxt(name).then(
@@ -81,10 +116,12 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
   const dm = base.dmarc ?? "";
   const tag = (k: string) => new RegExp(`(?:^|;)\\s*${k}\\s*=\\s*([^;\\s]+)`, "i").exec(dm)?.[1]?.toLowerCase() ?? null;
 
+  const providers = mailProviders(base.mx, spfRecord) ?? [];
+  const selectors = [...new Set([...providers.flatMap((p) => p.selectors), ...DKIM_SELECTORS])];
   const [lookups, dkim, sts, rpt, sec] = await Promise.all([
     spfRecord ? spfLookups(spfRecord) : Promise.resolve(0),
     Promise.all(
-      DKIM_SELECTORS.map(async (s) => ((await txt(`${s}._domainkey.${domain}`)).some((r) => /p=/i.test(r)) ? s : null)),
+      selectors.map(async (s) => ((await txt(`${s}._domainkey.${domain}`)).some(hasDkimKey) ? s : null)),
     ).then((l) => l.filter((s): s is string => !!s)),
     mtaSts(domain),
     txt(`_smtp._tls.${domain}`).then((l) => l.some((r) => /^v=TLSRPTv1/i.test(r))),
@@ -107,11 +144,43 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
       inheritedFrom: base.dmarcFrom,
     },
     dkim,
+    dkimTried: selectors.length,
+    mailProviders: providers,
+    domain,
     mtaSts: sts,
     tlsRpt: rpt,
     dnssec: sec,
     platform: base.platform ?? null,
   };
+}
+
+/** DKIM é "info": diz claramente se a chave não existe ou se só não sabemos o seletor. */
+export function dkimCheck(e: EmailInfo): SecurityCheck {
+  const providers = e.mailProviders ?? [];
+  const tried = e.dkimTried ? ` (${plural(e.dkimTried, "seletor testado", "seletores testados")})` : "";
+  if (e.dkim.length) {
+    const who = providers.filter((p) => p.selectors.some((s) => e.dkim.includes(s))).map((p) => p.name);
+    return check("dkim", "email", "DKIM", 0, "info", `Chave publicada no seletor ${e.dkim.join(", ")}${who.length ? ` (${who.join(", ")})` : ""}`);
+  }
+  const fixed = providers.filter((p) => p.fixed);
+  if (fixed.length) {
+    return check(
+      "dkim", "email", "DKIM", 0, "info",
+      `Não encontrado: o e-mail é do ${fixed.map((p) => p.name).join(" e ")} e o seletor padrão (${fixed.flatMap((p) => p.selectors).join(", ")}) não tem chave publicada. ` +
+        `O DKIM provavelmente não foi ativado nesse provedor${tried}`,
+      undefined,
+      "inconclusive",
+    );
+  }
+  const known = providers.map((p) => p.name);
+  // o seletor não é enumerável pelo DNS: não achar não prova que o DKIM está ausente
+  return check(
+    "dkim", "email", "DKIM", 0, "info",
+    `Não encontrado (seletores comuns testados${known.length ? `, incluindo os do ${known.join(", ")}` : ""})${tried}. ` +
+      "Seletores DKIM não podem ser listados pelo DNS, então isso não prova que o DKIM está ausente: confira no painel do provedor qual seletor ele usa",
+    undefined,
+    "inconclusive",
+  );
 }
 
 export function emailChecks(e: EmailInfo, hasMx: boolean): SecurityCheck[] {
@@ -161,27 +230,26 @@ export function emailChecks(e: EmailInfo, hasMx: boolean): SecurityCheck[] {
     );
   }
 
-  if (hasMx || spf.record) {
-    out.push(
-      check(
-        "dkim", "email", "DKIM", 0, "info",
-        e.dkim.length
-          ? `Chave encontrada nos seletores: ${e.dkim.join(", ")}`
-          : "Nenhuma chave nos seletores comuns (pode usar um seletor personalizado)",
-      ),
-    );
-  }
+  if (hasMx || spf.record) out.push(dkimCheck(e));
 
   if (hasMx) {
     out.push(
+      {
+        optional: true, // boa prática; para site pequeno é opcional
+        ...check(
+          "mta-sts", "email", "MTA-STS", 1,
+          e.mtaSts.record && e.mtaSts.mode === "enforce" ? "pass" : "warn",
+          !e.mtaSts.record
+            ? "Ausente: e-mails recebidos podem ser rebaixados para texto puro (downgrade STARTTLS)"
+            : `Política em modo ${e.mtaSts.mode ?? "desconhecido"}${e.mtaSts.mode === "enforce" ? "" : " (só enforce protege)"}`,
+        ),
+      },
       check(
-        "mta-sts", "email", "MTA-STS", 2,
-        e.mtaSts.record && e.mtaSts.mode === "enforce" ? "pass" : "warn",
-        !e.mtaSts.record
-          ? "Ausente: e-mails recebidos podem ser rebaixados para texto puro (downgrade STARTTLS)"
-          : `Política em modo ${e.mtaSts.mode ?? "desconhecido"}${e.mtaSts.mode === "enforce" ? "" : " (só enforce protege)"}`,
+        "tls-rpt", "email", "TLS-RPT", 0, "info",
+        e.tlsRpt
+          ? `Registro _smtp._tls.${e.domain ?? "domínio"} publicado: relatórios de falha TLS na entrega ativos`
+          : `Sem registro _smtp._tls.${e.domain ?? "domínio"}: você não fica sabendo quando servidores remetentes falham ao negociar TLS com o seu MX`,
       ),
-      check("tls-rpt", "email", "TLS-RPT", 0, "info", e.tlsRpt ? "Relatórios de falha TLS ativos" : "Sem relatórios TLS-RPT"),
     );
   }
 

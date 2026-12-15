@@ -9,12 +9,13 @@ import { buildAssets } from "@/lib/assets";
 import { useScanHistory } from "@/lib/storage/useScanHistory";
 import { getThreats, type KevItem, type ThreatFeed } from "@/lib/services/scanner";
 import type { Vulnerability } from "@/types/scan";
+import { plural } from "@/lib/plural";
 
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR");
 
 function Stat({ label, value, hint, tone = "text-fg" }: { label: string; value: string | number; hint: string; tone?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-panel/90 p-4 sm:p-5">
+    <div className="rounded-lg border border-line bg-panel/90 p-4 sm:p-5">
       <p className="text-xs text-dim">{label}</p>
       <p className={`mt-1 font-mono text-2xl sm:text-3xl tabular-nums ${tone}`}>{value}</p>
       <p className="mt-1 text-[11px] text-dim truncate">{hint}</p>
@@ -108,7 +109,7 @@ export default function ThreatsView() {
           hint={exploited.length ? "corrija primeiro" : assets.length ? "nenhuma encontrada" : "escaneie um domínio"}
           tone={exploited.length ? "text-bad" : "text-ok"}
         />
-        <Stat label="CVEs nos seus ativos" value={totalCves} hint={`em ${affectedDomains} de ${assets.length} domínios`} tone={totalCves ? "text-warn" : "text-fg"} />
+        <Stat label="CVEs nos seus ativos" value={totalCves} hint={`em ${affectedDomains} de ${plural(assets.length, "domínio")}`} tone={totalCves ? "text-warn" : "text-fg"} />
         <Stat label="Novas no catálogo" value={feed ? feed.last30 : "…"} hint={feed ? `${feed.last7} nos últimos 7 dias` : "carregando"} />
         <Stat label="Usadas por ransomware" value={feed ? feed.ransomware : "…"} hint={feed ? `de ${feed.total} no catálogo` : "carregando"} />
       </div>
@@ -122,12 +123,12 @@ export default function ThreatsView() {
         >
           {assets.length === 0 ? (
             <p className="px-4 sm:px-5 pb-5 text-sm text-dim">
-              Nenhum ativo ainda. <Link href="/assets" className="text-accent hover:underline">Adicione domínios</Link> para
+              Nenhum ativo ainda. <Link href="/assets" className="text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg">Adicione domínios</Link> para
               cruzar com o catálogo.
             </p>
           ) : exposures.length === 0 ? (
             <p className="px-4 sm:px-5 pb-5 text-sm text-ok">
-              Nenhuma CVE conhecida nas versões detectadas dos seus {assets.length} domínios.
+              Nenhuma CVE conhecida nas versões detectadas {assets.length === 1 ? "do seu domínio" : `dos seus ${assets.length} domínios`}.
             </p>
           ) : (
             <ul className="max-h-[36rem] overflow-y-auto">
@@ -177,7 +178,7 @@ export default function ThreatsView() {
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Fornecedor, produto, CVE"
                 aria-label="Filtrar ameaças"
-                className="w-40 sm:w-56 rounded-lg border border-line bg-panel-2/60 pl-7 pr-2 py-1 text-xs text-fg placeholder:text-dim outline-none focus:border-accent/50"
+                className="w-40 sm:w-56 rounded-lg border border-line bg-panel-2/60 pl-7 pr-2 py-1 text-xs text-fg placeholder:text-dim outline-none focus:border-line-strong"
               />
             </label>
           }

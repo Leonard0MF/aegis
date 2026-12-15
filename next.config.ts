@@ -14,6 +14,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // índice de vulnerabilidades WordPress (gerado pela Action wp-index) vai junto com as funções de scan
+  outputFileTracingIncludes: {
+    "/api/scan": ["./data/wp-index.json"],
+    "/api/scan/**": ["./data/wp-index.json"],
+  },
   // versão exibida na Sidebar: fonte única no package.json
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   async headers() {

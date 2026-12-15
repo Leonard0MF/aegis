@@ -152,7 +152,7 @@ export default function ScoreChart({ series }: { series: ScoreSeries[] }) {
 
       {hover && (
         <div
-          className="pointer-events-none absolute z-10 rounded-lg border border-line-strong bg-panel-2/95 px-3 py-2 text-xs shadow-lg"
+          className="pointer-events-none absolute z-10 rounded-lg border border-line-strong bg-panel-2 px-3 py-2 text-xs"
           style={{
             left: Math.min(Math.max(hover.x - 90, 0), Math.max(0, width - 180)),
             top: Math.max(0, hover.y - 78),
@@ -184,7 +184,7 @@ export function ScoreTable({ series }: { series: ScoreSeries[] }) {
     .flatMap((s) => s.points.map((p) => ({ s, p })))
     .sort((a, b) => b.p.t - a.p.t);
   return (
-    <div className="max-h-[240px] overflow-y-auto rounded-xl border border-line/70">
+    <div className="max-h-[240px] overflow-y-auto rounded-md border border-line/70">
       <table className="w-full text-xs">
         <thead className="sticky top-0 bg-panel-2 text-dim">
           <tr>

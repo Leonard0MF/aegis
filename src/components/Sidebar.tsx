@@ -9,7 +9,6 @@ import {
   BarChart3,
   Boxes,
   Settings,
-  Shield,
 } from "lucide-react";
 
 type NavItem = {
@@ -30,18 +29,12 @@ export default function Sidebar({ className = "" }: { className?: string }) {
   const pathname = usePathname();
 
   return (
-    <aside className={`w-full lg:w-60 shrink-0 lg:h-dvh border-b lg:border-b-0 lg:border-r border-line bg-panel/80 px-4 pt-4 pb-2 lg:py-5 flex flex-col gap-3 lg:gap-8 select-none ${className}`}>
-      <Link href="/" className="flex items-center gap-2.5 px-2">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent ring-1 ring-inset ring-accent/25">
-          <Shield size={16} strokeWidth={2} />
-        </span>
-        <span>
-          <span className="block text-[15px] font-semibold tracking-tight text-fg">Aegis</span>
-          <span className="block text-[11px] text-dim -mt-0.5">Security scanner</span>
-        </span>
+    <aside className={`w-full lg:w-52 shrink-0 lg:h-dvh border-b lg:border-b-0 lg:border-r border-line bg-canvas px-3 pt-3 pb-2 lg:py-5 flex flex-col gap-3 lg:gap-6 select-none ${className}`}>
+      <Link href="/" className="px-2.5 text-[13px] font-semibold tracking-[0.18em] text-fg">
+        AEGIS
       </Link>
 
-      <nav className="no-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0 flex lg:flex-col gap-1 overflow-x-auto">
+      <nav aria-label="Seções" className="no-scrollbar -mx-3 px-3 lg:mx-0 lg:px-0 flex lg:flex-col gap-0.5 overflow-x-auto">
         {navItems.map(({ label, href, icon: Icon }) => {
           const active = pathname === href;
           return (
@@ -49,20 +42,18 @@ export default function Sidebar({ className = "" }: { className?: string }) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-2 lg:gap-3 rounded-lg px-3 py-1.5 lg:py-2 text-[13px] lg:text-sm whitespace-nowrap transition-colors ${
-                active
-                  ? "bg-panel-2 text-fg ring-1 ring-inset ring-line-strong"
-                  : "text-muted hover:text-fg hover:bg-panel-2/60"
+              className={`flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] whitespace-nowrap transition-colors ${
+                active ? "bg-panel-2 text-fg" : "text-muted hover:text-fg hover:bg-panel"
               }`}
             >
-              <Icon size={16} strokeWidth={1.75} className={active ? "text-accent" : "text-dim"} />
+              <Icon size={15} strokeWidth={1.75} className={active ? "text-fg" : "text-dim"} aria-hidden="true" />
               {label}
             </Link>
           );
         })}
       </nav>
 
-      <div className="mt-auto hidden lg:block px-2 text-[11px] text-dim">v{process.env.NEXT_PUBLIC_APP_VERSION}</div>
+      <div className="mt-auto hidden lg:block px-2.5 font-mono text-[11px] text-dim">v{process.env.NEXT_PUBLIC_APP_VERSION}</div>
     </aside>
   );
 }

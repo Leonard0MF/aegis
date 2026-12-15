@@ -99,7 +99,7 @@ export default function ActivePanel({ data, onResult }: Props) {
               {a.exposed.length === 0 && a.ports.filter((p) => p.risk !== "info" && p.risk !== "low").length === 0 ? (
                 <p className="text-sm text-ok">Nada sensível exposto.</p>
               ) : (
-                <ul className="divide-y divide-line/60 rounded-xl ring-1 ring-inset ring-line overflow-hidden">
+                <ul className="divide-y divide-line/60 rounded-md ring-1 ring-inset ring-line overflow-hidden">
                   {a.exposed.map((e) => (
                     <li key={e.path} className="flex items-start gap-2 px-3 py-2 bg-panel-2/40">
                       <SeverityBadge severity={e.severity} />
@@ -136,12 +136,12 @@ export default function ActivePanel({ data, onResult }: Props) {
                   type="button"
                   onClick={check}
                   disabled={busy !== null}
-                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-fg hover:border-accent/50 disabled:opacity-50"
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-fg hover:border-line-strong disabled:opacity-50"
                 >
                   {busy === "verify" ? "Gerando…" : a ? "Rodar de novo" : "Verificar propriedade"}
                 </button>
               ) : (
-                <div className="space-y-3 rounded-xl bg-panel-2/50 ring-1 ring-inset ring-line p-3">
+                <div className="space-y-3 rounded-md bg-panel-2/50 ring-1 ring-inset ring-line p-3">
                   <div className="flex gap-1 text-xs" role="tablist">
                     {(["dns", "file"] as const).map((m) => (
                       <button
