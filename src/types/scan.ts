@@ -127,6 +127,16 @@ export interface VulnTotals {
   lowConfidence?: number;
 }
 
+export interface VulnCoverage {
+  /**
+   * "wordfence": core, plugins e temas consultados no índice da Wordfence Intelligence.
+   * "nvd": sem índice; só o core foi consultado (no NVD) e a cobertura de plugins/temas é limitada.
+   */
+  wordpress: "wordfence" | "nvd";
+  /** data dos dados do índice */
+  updated?: string | null;
+}
+
 export interface ReputationEntry {
   list: string;
   target: string;
@@ -222,6 +232,8 @@ export interface ScanResult {
   /** até 15 CVEs por tecnologia (as mais graves); os totais reais ficam em vulnTotals */
   vulns?: Vulnerability[];
   vulnTotals?: VulnTotals;
+  /** de onde vieram as vulnerabilidades de WordPress (scans antigos não têm este campo) */
+  vulnCoverage?: VulnCoverage;
   /** CVEs sem faixa de versão no NVD (baixa confiança, até 20): não afetam a nota */
   vulnsLowConfidence?: Vulnerability[];
   reputation?: ReputationEntry[];

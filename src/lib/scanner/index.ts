@@ -59,7 +59,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
   if (tls) tls.versions = versions;
 
   const techs = detectTech(probe?.headers ?? null, probe?.body ?? "");
-  const { vulns, totals: vulnTotals, unavailable, lowConfidence } = await lookupVulns(techs, signal);
+  const { vulns, totals: vulnTotals, unavailable, lowConfidence, coverage } = await lookupVulns(techs, signal);
 
   const overHttps = !!probe && probe.finalUrl.startsWith("https://");
   const checks = [
@@ -71,7 +71,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
       dns: dnsInfo,
     }),
     ...emailChecks(email, dnsInfo.mx.length > 0),
-    ...vulnChecks(vulns, vulnTotals, techs, unavailable),
+    ...vulnChecks(vulns, vulnTotals, techs, unavailable, coverage),
     ...reputationChecks(reputation),
     check(
       "security-txt", "headers", "security.txt", 2,
@@ -102,6 +102,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     tech: techs.map(({ name, version, category, evidence }) => ({ name, version, category, evidence })),
     vulns,
     vulnTotals,
+    ...(coverage ? { vulnCoverage: coverage } : {}),
     ...(lowConfidence.length ? { vulnsLowConfidence: lowConfidence } : {}),
     reputation,
     securityTxt,

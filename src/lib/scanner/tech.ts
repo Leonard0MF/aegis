@@ -85,6 +85,8 @@ export interface DetectedTech extends Technology {
   npm?: string;
   /** produto no NVD (vendor:product) para softwares de servidor */
   cpe?: string;
+  /** item de WordPress (core, plugin ou tema) para consultar no índice da Wordfence */
+  wp?: { kind: "core" | "plugin" | "theme"; slug: string };
 }
 
 const CPE: Record<string, string> = {
@@ -104,7 +106,10 @@ export function detectTech(h: Headers | null, html: string): DetectedTech[] {
   const add = (t: DetectedTech) => {
     const prev = found.get(t.name);
     // mantém a detecção com versão
-    if (!prev || (!prev.version && t.version)) found.set(t.name, { ...t, cpe: CPE[t.name], npm: t.npm ?? prev?.npm });
+    if (!prev || (!prev.version && t.version)) {
+      const wp = t.wp ?? prev?.wp ?? (t.name === "WordPress" ? { kind: "core" as const, slug: "wordpress" } : undefined);
+      found.set(t.name, { ...t, cpe: CPE[t.name], npm: t.npm ?? prev?.npm, ...(wp ? { wp } : {}) });
+    }
   };
 
   if (h) {

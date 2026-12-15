@@ -6,6 +6,7 @@ import type { ScanResult, Technology } from "@/types/scan";
 import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
 import { KevBadge, SeverityBadge } from "./Severity";
+import { coverageNote } from "@/lib/coverage";
 
 const CATEGORY: Record<Technology["category"], string> = {
   server: "Servidor",
@@ -30,7 +31,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
   return (
     <Panel
       title="Vulnerabilidades conhecidas"
-      subtitle="Tecnologias detectadas cruzadas com OSV, NVD e CISA KEV"
+      subtitle="Tecnologias detectadas cruzadas com OSV, NVD, Wordfence Intelligence e CISA KEV"
       actions={
         totals && totals.total > 0 ? (
           <span className="flex items-center gap-1.5 text-xs tabular-nums">
@@ -123,6 +124,12 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
             tech.some((t) => t.version) && (
               <p className="text-sm text-ok">Nenhuma CVE conhecida para as versões detectadas.</p>
             )
+          )}
+
+          {data.vulnCoverage && (
+            <p className={`text-[11px] leading-relaxed ${data.vulnCoverage.wordpress === "nvd" ? "text-warn" : "text-dim"}`}>
+              {coverageNote(data.vulnCoverage).replace(/^./, (c) => c.toUpperCase())}.
+            </p>
           )}
         </div>
       )}

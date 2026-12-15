@@ -7,6 +7,7 @@ import { CATEGORY_LABEL, CATEGORY_ORDER } from "@/components/SecurityStatus";
 import { scoreTier } from "@/lib/assets";
 import { byDomain, certDaysLeft, diffScans, isOpen } from "@/lib/analytics";
 import { remediationFor } from "@/lib/remediation";
+import { coverageNote } from "@/lib/coverage";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
 
 /** Tons para papel branco (os do app são para fundo escuro). */
@@ -82,6 +83,7 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
           ? "Nenhum problema aberto foi encontrado nas verificações realizadas."
           : `Foram encontrados ${open.length} ${open.length === 1 ? "problema" : "problemas"}, ${fails} ${fails === 1 ? "deles grave" : "deles graves"}. `}
         {r.capReason && <>A nota foi limitada porque {r.capReason.charAt(0).toLowerCase() + r.capReason.slice(1)}. </>}
+        {r.vulnCoverage?.wordpress === "nvd" && <>Atenção: a {coverageNote(r.vulnCoverage)}. </>}
         {kev.length > 0 && <>Há {kev.length} {kev.length === 1 ? "vulnerabilidade" : "vulnerabilidades"} com exploração ativa confirmada: trate primeiro. </>}
         {diff && (
           <>

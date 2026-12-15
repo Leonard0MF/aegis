@@ -1,9 +1,11 @@
-import type { SecurityCheck, Severity, Vulnerability, VulnTotals } from "@/types/scan";
+import type { SecurityCheck, Severity, VulnCoverage, Vulnerability, VulnTotals } from "@/types/scan";
 import { check } from "./checks";
 import { matchCve, type NvdConfiguration } from "./cpe";
 import { getKev } from "./kev";
 import type { DetectedTech } from "./tech";
 import { compareVersions as cmp } from "./version";
+import { lookupWp, wpIndex } from "./wpvulns";
+import { coverageNote } from "@/lib/coverage";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_TECH = 15;
@@ -181,11 +183,29 @@ const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3
 export async function lookupVulns(
   techs: DetectedTech[],
   signal?: AbortSignal,
-): Promise<{ vulns: Vulnerability[]; totals: VulnTotals; unavailable: string[]; lowConfidence: Vulnerability[] }> {
-  const targets = techs.filter((t) => t.version && (t.npm || t.cpe)).slice(0, 8);
+): Promise<{
+  vulns: Vulnerability[];
+  totals: VulnTotals;
+  unavailable: string[];
+  lowConfidence: Vulnerability[];
+  coverage?: VulnCoverage;
+}> {
+  const index = wpIndex();
+  const hasWp = techs.some((t) => t.wp);
+  const coverage: VulnCoverage | undefined = hasWp
+    ? index
+      ? { wordpress: "wordfence", updated: index.updated }
+      : { wordpress: "nvd" }
+    : undefined;
+
+  // WordPress com índice: consulta local, sem rede e sem entrar no limite de consultas externas
+  const local = index ? techs.filter((t) => t.version && t.wp) : [];
+  const remote = techs.filter((t) => t.version && !local.includes(t) && (t.npm || t.cpe)).slice(0, 8);
+  const targets = [...local, ...remote];
   const [kev, ...lists] = await Promise.all([
     getKev(),
-    ...targets.map((t) =>
+    ...local.map((t) => Promise.resolve(lookupWp(index!, t.wp!.kind, t.wp!.slug, t.version!, t.name))),
+    ...remote.map((t) =>
       t.npm
         ? cached(`npm:${t.npm}@${t.version}`, () => queryOsv(t, signal))
         : cached(`cpe:${t.cpe}:${t.version}`, () => queryNvd(t, signal)),
@@ -221,7 +241,7 @@ export async function lookupVulns(
     out.push(...marked.slice(0, MAX_PER_TECH));
   }
   if (lowConfidence.length) totals.lowConfidence = lowConfidence.length;
-  return { vulns: out, totals, unavailable, lowConfidence: lowConfidence.slice(0, 20) };
+  return { vulns: out, totals, unavailable, lowConfidence: lowConfidence.slice(0, 20), coverage };
 }
 
 export function vulnChecks(
@@ -229,8 +249,9 @@ export function vulnChecks(
   totals: VulnTotals,
   techs: DetectedTech[],
   unavailable: string[] = [],
+  coverage?: VulnCoverage,
 ): SecurityCheck[] {
-  const versioned = techs.filter((t) => t.version && (t.npm || t.cpe));
+  const versioned = techs.filter((t) => t.version && (t.npm || t.cpe || t.wp));
   if (versioned.length === 0) {
     return [
       check(
@@ -245,7 +266,9 @@ export function vulnChecks(
     ? ` · ${totals.lowConfidence} CVE${totals.lowConfidence === 1 ? "" : "s"} sem faixa de versão no NVD (baixa confiança, fora da nota)`
     : "";
   const missing =
-    (unavailable.length ? ` · não consultado (bancos de CVE indisponíveis): ${unavailable.join(", ")}` : "") + low;
+    (unavailable.length ? ` · não consultado (bancos de CVE indisponíveis): ${unavailable.join(", ")}` : "") +
+    low +
+    (coverage ? ` · ${coverageNote(coverage)}` : "");
   if (vulns.length === 0 && unavailable.length === versioned.length) {
     return [
       check(
