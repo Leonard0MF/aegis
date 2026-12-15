@@ -111,10 +111,32 @@ body {
   }
 }
 
-/* Relatório (/report): folha A4 clara; na impressão só o papel aparece */
+/*
+ * Relatório (/report) impresso / "Salvar PDF": A4, papel branco (o creme é só da tela), rodapé com
+ * identificação e "página X de Y" em todas as páginas menos a capa. As cores de severidade são
+ * mantidas (print-color-adjust), mas não há fundos grandes: economiza tinta.
+ */
 @page {
   size: A4;
-  margin: 14mm 16mm;
+  margin: 16mm 16mm 18mm;
+  @bottom-left {
+    content: "AEGIS · relatório de segurança";
+    font: 7.5pt/1 ui-sans-serif, system-ui, sans-serif;
+    color: #98a2b3;
+  }
+  @bottom-right {
+    content: "página " counter(page) " de " counter(pages);
+    font: 7.5pt/1 ui-sans-serif, system-ui, sans-serif;
+    color: #98a2b3;
+  }
+}
+@page :first {
+  @bottom-left {
+    content: none;
+  }
+  @bottom-right {
+    content: none;
+  }
 }
 @media print {
   html {
@@ -124,7 +146,22 @@ body {
     background: #fff !important;
   }
   .report-paper {
+    background: #fff !important;
+    font-size: 10.5pt;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+  .report-paper h2,
+  .report-paper h3 {
+    break-after: avoid;
+  }
+  .report-paper tr,
+  .report-paper li,
+  .report-paper dd {
+    break-inside: avoid;
+  }
+  .report-paper p {
+    orphans: 3;
+    widows: 3;
   }
 }
