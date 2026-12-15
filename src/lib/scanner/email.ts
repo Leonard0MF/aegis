@@ -38,6 +38,9 @@ export const MAIL_PROVIDERS: { name: string; mx?: RegExp; spf?: RegExp; selector
 /** Registro DKIM com chave: "p=" vazio é chave revogada (RFC 6376 §3.6.1), não conta. */
 export const hasDkimKey = (r: string) => /(^|;)\s*p=\s*[A-Za-z0-9+/]/i.test(r);
 
+/** Registro DKIM com "p=" vazio: é assim que a RFC 6376 manda revogar uma chave. Não é falha. */
+export const isRevokedDkim = (r: string) => /(^|;)\s*p=\s*(;|$)/i.test(r.trim());
+
 export function mailProviders(mx: string[], spf: string | null): EmailInfo["mailProviders"] {
   return MAIL_PROVIDERS.filter((p) => (p.mx && mx.some((h) => p.mx!.test(h))) || (p.spf && spf && p.spf.test(spf))).map(
     ({ name, selectors, fixed }) => ({ name, selectors, fixed }),
@@ -121,8 +124,11 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
   const [lookups, dkim, sts, rpt, sec] = await Promise.all([
     spfRecord ? spfLookups(spfRecord) : Promise.resolve(0),
     Promise.all(
-      selectors.map(async (s) => ((await txt(`${s}._domainkey.${domain}`)).some(hasDkimKey) ? s : null)),
-    ).then((l) => l.filter((s): s is string => !!s)),
+      selectors.map(async (s) => {
+        const recs = await txt(`${s}._domainkey.${domain}`);
+        return { s, active: recs.some(hasDkimKey), revoked: recs.some(isRevokedDkim) };
+      }),
+    ),
     mtaSts(domain),
     txt(`_smtp._tls.${domain}`).then((l) => l.some((r) => /^v=TLSRPTv1/i.test(r))),
     dnssec(domain),
@@ -143,7 +149,8 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
       reporting: !!tag("rua"),
       inheritedFrom: base.dmarcFrom,
     },
-    dkim,
+    dkim: dkim.filter((d) => d.active).map((d) => d.s),
+    dkimRevoked: dkim.filter((d) => !d.active && d.revoked).map((d) => d.s),
     dkimTried: selectors.length,
     mailProviders: providers,
     domain,
@@ -154,20 +161,33 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
   };
 }
 
-/** DKIM é "info": diz claramente se a chave não existe ou se só não sabemos o seletor. */
+const REVOKED_NOTE =
+  "Seletor revogado não é falha: publicar p= vazio é a forma correta de aposentar uma chave antiga (RFC 6376)";
+
+/**
+ * DKIM tem peso 0 (não entra na nota): com chave ativa é OK; sem chave, diz se ela não existe ou se só não
+ * sabemos o seletor. Seletores revogados (p= vazio) são listados de forma neutra, nunca como problema.
+ */
 export function dkimCheck(e: EmailInfo): SecurityCheck {
   const providers = e.mailProviders ?? [];
+  const revoked = e.dkimRevoked ?? [];
   const tried = e.dkimTried ? ` (${plural(e.dkimTried, "seletor testado", "seletores testados")})` : "";
+  const revokedList = revoked.map((s) => `${s}: revogada (p= vazio, revogação normal)`);
   if (e.dkim.length) {
     const who = providers.filter((p) => p.selectors.some((s) => e.dkim.includes(s))).map((p) => p.name);
-    return check("dkim", "email", "DKIM", 0, "info", `Chave publicada no seletor ${e.dkim.join(", ")}${who.length ? ` (${who.join(", ")})` : ""}`);
+    const selectors = [...e.dkim.map((s) => `${s}: ativa`), ...revokedList].join(" · ");
+    return check(
+      "dkim", "email", "DKIM", 0, "pass",
+      `Chave ativa publicada${who.length ? ` (${who.join(", ")})` : ""}. Seletores: ${selectors}${revoked.length ? `. ${REVOKED_NOTE}` : ""}`,
+    );
   }
+  const revokedTail = revoked.length ? ` Encontrado também: ${revokedList.join(" · ")}. ${REVOKED_NOTE}` : "";
   const fixed = providers.filter((p) => p.fixed);
   if (fixed.length) {
     return check(
       "dkim", "email", "DKIM", 0, "info",
       `Não encontrado: o e-mail é do ${fixed.map((p) => p.name).join(" e ")} e o seletor padrão (${fixed.flatMap((p) => p.selectors).join(", ")}) não tem chave publicada. ` +
-        `O DKIM provavelmente não foi ativado nesse provedor${tried}`,
+        `O DKIM provavelmente não foi ativado nesse provedor${tried}.${revokedTail}`,
       undefined,
       "inconclusive",
     );
@@ -177,7 +197,8 @@ export function dkimCheck(e: EmailInfo): SecurityCheck {
   return check(
     "dkim", "email", "DKIM", 0, "info",
     `Não encontrado (seletores comuns testados${known.length ? `, incluindo os do ${known.join(", ")}` : ""})${tried}. ` +
-      "Seletores DKIM não podem ser listados pelo DNS, então isso não prova que o DKIM está ausente: confira no painel do provedor qual seletor ele usa",
+      "Seletores DKIM não podem ser listados pelo DNS, então isso não prova que o DKIM está ausente: confira no painel do provedor qual seletor ele usa." +
+      revokedTail,
     undefined,
     "inconclusive",
   );
