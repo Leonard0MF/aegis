@@ -293,7 +293,12 @@ export default function Home() {
           >
             <ScoreSummary data={scanResult ?? undefined} isLoading={loading} />
 
-            {/* Achados (o que fazer primeiro) à esquerda; contexto do alvo à direita */}
+            {/*
+              xl: a coluna principal flui com a página; a da direita (infraestrutura + verificações) fica
+              fixa no topo da área de rolagem com altura limitada, e a lista de verificações rola por dentro.
+              Sem esse limite a lista completa (~40 checks) deixava a coluna da direita ~6x mais alta que a
+              esquerda. Abaixo do xl tudo vira uma coluna só, na ordem do HTML.
+            */}
             <div className="grid gap-4 xl:grid-cols-3 xl:items-start">
               <div className="xl:col-span-2 space-y-4 min-w-0">
                 <FindingsTable data={scanResult ?? undefined} isLoading={loading} />
@@ -305,20 +310,25 @@ export default function Home() {
                   error={surfaceError}
                   onRun={() => scanResult && void runSurface(scanResult)}
                 />
+                <div className="grid gap-4 md:grid-cols-2 md:items-start">
+                  <TlsDetails data={scanResult ?? undefined} isLoading={loading} />
+                  <DnsDetails data={scanResult ?? undefined} isLoading={loading} />
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 md:items-start">
+                  <ActivePanel key={`a-${scanResult?.domain ?? ""}`} data={loading ? undefined : scanResult ?? undefined} onResult={applyActive} />
+                  <ReputationPanel data={scanResult ?? undefined} isLoading={loading} />
+                </div>
               </div>
-              <div className="space-y-4 min-w-0">
+              <div className="flex flex-col gap-4 min-w-0 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-9.5rem)]">
                 <InfraTable data={scanResult ?? undefined} isLoading={loading} />
                 <SecurityStatus
                   id="verificacoes"
+                  className="xl:flex-1 xl:min-h-0"
                   checks={scanResult?.checks}
                   isLoading={loading}
                   onlyIssues={issuesOnly}
                   onOnlyIssuesChange={setIssuesOnly}
                 />
-                <TlsDetails data={scanResult ?? undefined} isLoading={loading} />
-                <DnsDetails data={scanResult ?? undefined} isLoading={loading} />
-                <ActivePanel key={`a-${scanResult?.domain ?? ""}`} data={loading ? undefined : scanResult ?? undefined} onResult={applyActive} />
-                <ReputationPanel data={scanResult ?? undefined} isLoading={loading} />
               </div>
             </div>
           </div>
