@@ -18,6 +18,12 @@ concurrency:
 
 jobs:
   update:
+    # DESABILITADO até a v2 (fix/relatorio-v2) ser mergeada na main. O commit do índice vai para a main e
+    # dispara um deploy de produção: com o código antigo na main, isso publicaria o índice sem quem o lê.
+    # Para ligar depois do merge: crie o secret WORDFENCE_API_KEY e a variável de repositório
+    # WP_INDEX_ENABLED=true (Settings → Secrets and variables → Actions). Sem a variável, o job é pulado.
+    # A trava de ref impede que um disparo manual em outra branch faça push.
+    if: github.ref == 'refs/heads/main' && vars.WP_INDEX_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,4 +45,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/wp-index.json
           git commit -m "chore(dados): atualizar índice de vulnerabilidades WordPress"
-          git push
+          git push origin HEAD:main
