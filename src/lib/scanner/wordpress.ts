@@ -238,6 +238,8 @@ export function wpChecks(w: WpInfo): SecurityCheck[] {
       w.debugLog
         ? `${path}/wp-content/debug.log público, com mensagens de erro do PHP (caminhos do servidor e detalhes internos)`
         : "wp-content/debug.log não está acessível",
+      w.debugLog ? 50 : undefined,
+      w.debugLog ? "confirmed" : undefined, // conteúdo validado: linhas de erro do PHP
     ),
     check(
       "wp-uploads-listing", "cms", "Listagem de diretório em uploads", 3,

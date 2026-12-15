@@ -224,6 +224,7 @@ export function surfaceChecks(s: SurfaceInfo): SecurityCheck[] {
         ? `${takeovers.map((d) => `${d.name} (${d.takeover!.service})`).slice(0, 4).join(", ")}: um atacante pode assumir o subdomínio e servir conteúdo com o seu nome`
         : `${s.analyzed} de ${s.total} subdomínios analisados, nenhum CNAME órfão`,
       takeovers.length ? 30 : undefined,
+      takeovers.length ? "confirmed" : undefined,
     ),
   ];
   if (internal.length) {

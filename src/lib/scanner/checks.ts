@@ -25,8 +25,13 @@ export function check(
   status: CheckStatus,
   detail: string,
   cap?: number,
+  confidence?: SecurityCheck["confidence"],
 ): SecurityCheck {
-  return cap === undefined ? { id, category, label, weight, status, detail } : { id, category, label, weight, status, detail, cap };
+  return {
+    id, category, label, weight, status, detail,
+    ...(cap !== undefined ? { cap } : {}),
+    ...(confidence ? { confidence } : {}),
+  };
 }
 
 function tlsChecks(t: TlsInfo | null): SecurityCheck[] {

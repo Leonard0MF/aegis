@@ -168,6 +168,7 @@ export function activeChecks(a: ActiveInfo): SecurityCheck[] {
         ? a.exposed.map((e) => `${e.path} (${e.label})`).slice(0, 5).join(" · ")
         : `${a.pathsTested} caminhos testados, nada exposto`,
       crit.length ? CAP.critical : high.length ? CAP.high : undefined,
+      a.exposed.length ? "confirmed" : undefined, // cada caminho só conta se o conteúdo bateu com a assinatura
     ),
   );
 
@@ -191,6 +192,7 @@ export function activeChecks(a: ActiveInfo): SecurityCheck[] {
         ? `Abertas para a internet: ${dangerous.map((p) => `${p.port} ${p.service}`).join(", ")}`
         : `${a.portsTested} portas testadas; abertas: ${a.ports.map((p) => p.port).join(", ") || "nenhuma além do esperado"}`,
       critPorts.length ? 40 : undefined,
+      dangerous.length ? "confirmed" : undefined,
     ),
   );
   return out;

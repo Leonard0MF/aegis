@@ -24,8 +24,13 @@ export interface SecurityCheck {
   status: CheckStatus;
   detail: string;
   weight: number;
-  /** achado grave: a nota final não passa deste valor */
+  /** achado grave: a nota final não passa deste valor (só vale com confidence "confirmed", ver scoring.ts) */
   cap?: number;
+  /**
+   * "confirmed": há evidência direta (conteúdo do arquivo validado, resposta da blocklist, porta aberta,
+   * CNAME órfão). "inferred": deduzido (ex.: CVE pela versão anunciada). Ausente = inferido.
+   */
+  confidence?: "confirmed" | "inferred";
 }
 
 export interface TlsVersionSupport {

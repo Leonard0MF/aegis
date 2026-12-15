@@ -5,7 +5,7 @@ import { getKev } from "./kev";
 import type { DetectedTech } from "./tech";
 import { compareVersions as cmp } from "./version";
 import { lookupWp, wpIndex } from "./wpvulns";
-import { bannerVulns } from "@/lib/banner";
+import { bannerVulns, corroborated } from "@/lib/banner";
 import { coverageNote } from "@/lib/coverage";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -295,11 +295,19 @@ export function vulnChecks(
   const out: SecurityCheck[] = [];
 
   if (kev.length) {
+    // KEV só limita a nota se a versão afetada foi corroborada por mais de uma fonte (ver scoring.ts)
+    const proven = kev
+      .map((v) => techs.find((t) => `${t.name} ${t.version}` === v.affects))
+      .filter((t): t is DetectedTech => !!t && corroborated(t));
+    const evidence = proven.length
+      ? ` · versão confirmada por ${proven[0].versionSources!.join(" + ")}`
+      : " · versão inferida de uma única fonte: confirme antes de tratar como explorável";
     out.push(
       check(
         "vulns-kev", "vulns", "CVE explorada ativamente (CISA KEV)", 15, "fail",
-        `${[...new Set(kev.map((v) => v.id))].slice(0, 4).join(", ")} em ${[...new Set(kev.map((v) => v.affects))].join(", ")}${note}`,
-        40,
+        `${[...new Set(kev.map((v) => v.id))].slice(0, 4).join(", ")} em ${[...new Set(kev.map((v) => v.affects))].join(", ")}${evidence}${note}`,
+        proven.length ? 40 : undefined,
+        proven.length ? "confirmed" : "inferred",
       ),
     );
   }
@@ -312,7 +320,8 @@ export function vulnChecks(
       crit || high ? "fail" : "warn",
       [crit && `${crit} crítica(s)`, high && `${high} alta(s)`, rest && `${rest} média(s)/baixa(s)`].filter(Boolean).join(" · ") +
         ` em ${[...new Set(vulns.map((v) => v.affects))].join(", ")}${note}${missing}`,
-      crit ? 59 : undefined,
+      undefined,
+      "inferred", // deduzida da versão anunciada: pesa na média, não limita a nota
     ),
   );
   return out;

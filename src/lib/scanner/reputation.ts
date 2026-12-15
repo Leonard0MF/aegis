@@ -135,6 +135,7 @@ export function reputationChecks(entries: ReputationEntry[]): SecurityCheck[] {
         ? `Listado em ${listed.map((e) => `${e.list} (${e.detail})`).join(" · ")}`
         : `Limpo em ${consulted.map((e) => e.list).join(", ")}`,
       listed.length ? 30 : undefined,
+      listed.length ? "confirmed" : undefined,
     ),
   ];
 }

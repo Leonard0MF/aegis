@@ -13,3 +13,10 @@ export function bannerVulns(tech: Technology[], vulns: Vulnerability[]): boolean
   const names = new Set(tech.filter((t) => t.version && fromBanner(t)).map((t) => `${t.name} ${t.version}`));
   return vulns.some((v) => names.has(v.affects));
 }
+
+/**
+ * Versão corroborada: mais de uma fonte independente concorda (ex.: meta generator + ?ver= + feed)
+ * e ela não veio do banner do servidor. É a condição para uma CVE do KEV limitar a nota (scoring.ts).
+ */
+export const corroborated = (t: Pick<Technology, "evidence" | "category" | "versionSources">) =>
+  !fromBanner(t) && (t.versionSources?.length ?? 0) >= 2;
