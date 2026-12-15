@@ -109,7 +109,7 @@ export default function SecurityStatus({
                 <p className="text-[11px] font-medium uppercase tracking-wider text-dim mb-1.5">
                   {CATEGORY_LABEL[cat]}
                 </p>
-                <ul className="divide-y divide-line/70 rounded-xl border border-line/70 bg-canvas/40">
+                <ul className="divide-y divide-line/70 rounded-md border border-line/70 bg-canvas/40">
                   {items.map((c) => (
                     <li key={c.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">

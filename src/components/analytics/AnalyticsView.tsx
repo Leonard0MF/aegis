@@ -24,7 +24,7 @@ import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
 import { plural } from "@/lib/plural";
 
 const SELECT =
-  "rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-fg outline-none focus:border-accent/50 max-w-full";
+  "rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-fg outline-none focus:border-line-strong max-w-full";
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
@@ -105,7 +105,7 @@ function ChangeList({ title, items, tone, icon: Icon, empty }: {
       {items.length === 0 ? (
         <p className="mt-1.5 text-xs text-dim">{empty}</p>
       ) : (
-        <ul className="mt-1.5 divide-y divide-line/60 rounded-xl border border-line/70 bg-canvas/40">
+        <ul className="mt-1.5 divide-y divide-line/60 rounded-md border border-line/70 bg-canvas/40">
           {items.map((c) => {
             const shown = c.after ?? c.before!;
             return (
@@ -195,7 +195,7 @@ function ScanChanges({ scans, domain }: { scans: ScanResult[]; domain: string })
 function Delta({ label, value, plain, tone }: { label: string; value: number; plain?: boolean; tone?: string }) {
   const color = tone ?? (value > 0 ? "text-ok" : value < 0 ? "text-bad" : "text-fg");
   return (
-    <div className="rounded-xl border border-line/70 bg-canvas/40 px-2 py-2.5">
+    <div className="rounded-md border border-line/70 bg-canvas/40 px-2 py-2.5">
       <p className={`font-mono text-xl tabular-nums ${color}`}>{plain ? value : signed(value)}</p>
       <p className="text-[11px] text-dim">{label}</p>
     </div>
@@ -337,7 +337,7 @@ function Deadlines({ latest, nowMinute }: { latest: ScanResult[]; nowMinute: num
           {kev.length === 0 ? (
             <p className="text-xs text-dim">Nenhuma CVE do catálogo KEV nas tecnologias detectadas.</p>
           ) : (
-            <ul className="divide-y divide-line/60 rounded-xl border border-bad/30 bg-bad/5">
+            <ul className="divide-y divide-line/60 rounded-md border border-bad/30 bg-bad/5">
               {kev.slice(0, 8).map(({ domain, vuln }) => (
                 <li key={`${domain}-${vuln.id}`} className="flex items-start justify-between gap-3 px-3 py-2 text-xs">
                   <div className="min-w-0">
@@ -421,12 +421,12 @@ export default function AnalyticsView() {
       </header>
 
       {history.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line-strong bg-panel/60 px-6 py-16 text-center">
+        <div className="rounded-lg border border-dashed border-line-strong bg-panel/60 px-6 py-16 text-center">
           <BarChart3 size={28} className="mx-auto text-dim" strokeWidth={1.5} />
           <p className="text-sm text-fg mt-3">Sem dados para analisar</p>
           <p className="text-xs text-dim mt-1">
-            Faça scans na <Link href="/" className="text-accent hover:underline">Visão geral</Link> ou em{" "}
-            <Link href="/assets" className="text-accent hover:underline">Ativos</Link>. As análises usam o histórico salvo neste navegador.
+            Faça scans na <Link href="/" className="text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg">Visão geral</Link> ou em{" "}
+            <Link href="/assets" className="text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg">Ativos</Link>. As análises usam o histórico salvo neste navegador.
           </p>
         </div>
       ) : (

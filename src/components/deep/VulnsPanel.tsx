@@ -85,7 +85,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
                 {totals.low > 0 && <span className="text-info">{plural(totals.low, "baixa")}</span>}
                 {totals.total > vulns.length && <span className="text-dim">· mostrando as {vulns.length} mais graves</span>}
               </div>
-              <ul className="divide-y divide-line/60 rounded-xl ring-1 ring-inset ring-line overflow-hidden">
+              <ul className="divide-y divide-line/60 rounded-md ring-1 ring-inset ring-line overflow-hidden">
                 {shown.map((v) => (
                   <li key={`${v.affects}-${v.id}`} className="px-3 py-2.5 bg-panel-2/40">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -111,7 +111,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
                 <button
                   type="button"
                   onClick={() => setExpanded((x) => !x)}
-                  className="mt-2 text-xs text-accent hover:underline"
+                  className="mt-2 text-xs text-fg underline decoration-line-strong underline-offset-2 hover:decoration-fg"
                 >
                   {expanded ? "Mostrar menos" : `Mostrar todas (${vulns.length})`}
                 </button>

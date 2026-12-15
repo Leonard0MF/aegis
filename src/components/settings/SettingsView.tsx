@@ -10,7 +10,7 @@ import { resetSettings, updateSettings, useSettings } from "@/lib/storage/settin
 import { plural } from "@/lib/plural";
 
 const BTN =
-  "inline-flex items-center gap-2 rounded-xl border border-line bg-panel-2/60 px-3 py-2 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40";
+  "inline-flex items-center gap-2 rounded-md border border-line bg-panel-2/60 px-3 py-2 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors disabled:opacity-40";
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -73,7 +73,7 @@ function Preferences() {
               onChange={(e) => { setTarget(e.target.value); setMsg(null); }}
               onKeyDown={(e) => e.key === "Enter" && saveTarget()}
               placeholder="github.com (padrão)"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-canvas/60 px-3 py-2 text-sm text-fg outline-none placeholder:text-dim focus:border-accent/50"
+              className="min-w-0 flex-1 rounded-md border border-line bg-canvas/60 px-3 py-2 text-sm text-fg outline-none placeholder:text-dim focus:border-line-strong"
             />
             <button type="button" onClick={saveTarget} className={BTN}>Salvar</button>
           </div>
@@ -145,7 +145,7 @@ function HistoryData() {
           { v: domains, l: domains === 1 ? "domínio" : "domínios" },
           { v: bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(0)} KB`, l: "usados" },
         ].map((s) => (
-          <div key={s.l} className="rounded-xl border border-line/70 bg-canvas/40 px-2 py-2.5">
+          <div key={s.l} className="rounded-md border border-line/70 bg-canvas/40 px-2 py-2.5">
             <p className="font-mono text-xl tabular-nums text-fg">{s.v}</p>
             <p className="text-[11px] text-dim">{s.l}</p>
           </div>
@@ -178,7 +178,7 @@ function HistoryData() {
             <button
               type="button"
               onClick={() => { clearHistory(); setConfirm(false); setMsg({ text: "Histórico apagado", ok: true }); }}
-              className="inline-flex items-center gap-2 rounded-xl border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad hover:bg-bad/20"
+              className="inline-flex items-center gap-2 rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad hover:bg-bad/20"
             >
               <Trash2 size={15} /> Confirmar: apagar {history.length}
             </button>

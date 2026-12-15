@@ -281,7 +281,7 @@ export default function Home() {
                   href={`/report?d=${encodeURIComponent(scanResult.domain)}`}
                   aria-label={`Relatório de ${scanResult.domain}`}
                   title="Relatório (PDF)"
-                  className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
+                  className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
                 >
                   <FileText size={16} />
                   <span className="hidden sm:inline">Relatório</span>
@@ -292,7 +292,7 @@ export default function Home() {
                 onClick={mapActive ? closeMap : openMap}
                 aria-label={mapActive ? "Fechar mapa" : "Abrir mapa"}
                 aria-pressed={mapActive}
-                className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-line bg-panel/90 px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
+                className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
               >
                 {mapActive ? <X size={16} /> : <Globe2 size={16} />}
                 <span className="hidden sm:inline">{mapActive ? "Fechar mapa" : "Mapa"}</span>
