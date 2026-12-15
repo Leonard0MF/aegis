@@ -1,7 +1,9 @@
 import type { SecurityCheck, Severity, Vulnerability, VulnTotals } from "@/types/scan";
 import { check } from "./checks";
+import { matchCve, type NvdConfiguration } from "./cpe";
 import { getKev } from "./kev";
 import type { DetectedTech } from "./tech";
+import { compareVersions as cmp } from "./version";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_TECH = 15;
@@ -42,17 +44,6 @@ export function severityOf(score: number | undefined, label?: string): Severity 
   if (score !== undefined) return score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : "low";
   const l = (label ?? "").toLowerCase();
   return l === "critical" ? "critical" : l === "high" ? "high" : l === "low" ? "low" : "medium";
-}
-
-/** "1.12.4" < "3.5.0" */
-function cmp(a: string, b: string): number {
-  const pa = a.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
-  const pb = b.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d) return d;
-  }
-  return 0;
 }
 
 /* ---------------- OSV (bibliotecas npm) ---------------- */
@@ -114,12 +105,40 @@ interface NvdMetric {
   cvssData: { baseScore: number; baseSeverity?: string };
   baseSeverity?: string;
 }
-interface NvdItem {
+export interface NvdItem {
   cve: {
     id: string;
     descriptions: { lang: string; value: string }[];
     metrics?: { cvssMetricV40?: NvdMetric[]; cvssMetricV31?: NvdMetric[]; cvssMetricV30?: NvdMetric[]; cvssMetricV2?: NvdMetric[] };
+    configurations?: NvdConfiguration[];
   };
+}
+
+/**
+ * O `virtualMatchString` do NVD devolve CVEs que só citam o produto como plataforma (plugin X em WordPress)
+ * ou cujas faixas não incluem a versão. Por isso cada CVE é conferida aqui contra as `configurations`.
+ */
+export function nvdToVulns(items: NvdItem[], t: Pick<DetectedTech, "name" | "version" | "cpe">): Vulnerability[] {
+  const out: Vulnerability[] = [];
+  for (const { cve } of items) {
+    const verdict = matchCve(cve.configurations, t.cpe!, t.version!);
+    if (!verdict.match) continue;
+    const m = cve.metrics;
+    const metric = m?.cvssMetricV31?.[0] ?? m?.cvssMetricV30?.[0] ?? m?.cvssMetricV40?.[0] ?? m?.cvssMetricV2?.[0];
+    const score = metric?.cvssData.baseScore;
+    out.push({
+      id: cve.id,
+      aliases: [],
+      summary: (cve.descriptions.find((d) => d.lang === "en")?.value ?? "").replace(/\s+/g, " ").slice(0, 220),
+      severity: severityOf(score),
+      cvss: score,
+      affects: `${t.name} ${t.version}`,
+      ...(verdict.fixedIn ? { fixedIn: verdict.fixedIn } : {}),
+      kev: false,
+      url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
+    });
+  }
+  return out;
 }
 
 /*
@@ -146,21 +165,7 @@ async function queryNvd(t: DetectedTech, signal?: AbortSignal): Promise<Vulnerab
     const r = await fetch(url, { headers, signal: withTimeout(12000, signal) });
     if (!r.ok) return null;
     const j = (await r.json()) as { vulnerabilities?: NvdItem[] };
-    return (j.vulnerabilities ?? []).map(({ cve }) => {
-      const m = cve.metrics;
-      const metric = m?.cvssMetricV31?.[0] ?? m?.cvssMetricV30?.[0] ?? m?.cvssMetricV40?.[0] ?? m?.cvssMetricV2?.[0];
-      const score = metric?.cvssData.baseScore;
-      return {
-        id: cve.id,
-        aliases: [],
-        summary: (cve.descriptions.find((d) => d.lang === "en")?.value ?? "").replace(/\s+/g, " ").slice(0, 220),
-        severity: severityOf(score),
-        cvss: score,
-        affects: `${t.name} ${t.version}`,
-        kev: false,
-        url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
-      };
-    });
+    return nvdToVulns(j.vulnerabilities ?? [], t);
   } catch {
     return null;
   }
