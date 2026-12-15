@@ -17,6 +17,8 @@ export type Severity = "critical" | "high" | "medium" | "low";
 
 export type Grade = "A" | "B" | "C" | "D" | "F";
 
+export type Confidence = "confirmed" | "observed" | "inferred" | "inconclusive";
+
 export interface SecurityCheck {
   id: string;
   category: CheckCategory;
@@ -27,10 +29,15 @@ export interface SecurityCheck {
   /** achado grave: a nota final não passa deste valor (só vale com confidence "confirmed", ver scoring.ts) */
   cap?: number;
   /**
-   * "confirmed": há evidência direta (conteúdo do arquivo validado, resposta da blocklist, porta aberta,
-   * CNAME órfão). "inferred": deduzido (ex.: CVE pela versão anunciada). Ausente = inferido.
+   * De onde vem a certeza do achado:
+   * - "observed": lido direto de uma resposta pública (DNS, headers, TLS, páginas): DMARC, SPF, CAA…
+   * - "inferred": deduzido, não visto (ex.: CVE pela versão anunciada);
+   * - "confirmed": evidência coletada que basta para limitar a nota (conteúdo de arquivo validado,
+   *   blocklist, porta aberta, CNAME órfão; ver scoring.ts);
+   * - "inconclusive": a ausência não pode ser provada (ex.: DKIM, cujo seletor não é enumerável).
+   * Ausente = scan salvo antes desta classificação; a interface mostra "—", nunca "inferido".
    */
-  confidence?: "confirmed" | "inferred";
+  confidence?: Confidence;
   /** boa prática opcional (ex.: security.txt, MTA-STS em site pequeno): aparece à parte no relatório */
   optional?: boolean;
 }

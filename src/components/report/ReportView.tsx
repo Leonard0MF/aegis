@@ -8,6 +8,7 @@ import { scoreTier } from "@/lib/assets";
 import { byDomain, certDaysLeft, diffScans, isOpen } from "@/lib/analytics";
 import { remediationFor } from "@/lib/remediation";
 import { findings, impactLabel } from "@/lib/findings";
+import { confidenceLabel } from "@/lib/confidence";
 import { coverageNote } from "@/lib/coverage";
 import { plural, word } from "@/lib/plural";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
@@ -113,7 +114,8 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
                   <span className={`text-[11px] font-medium ${IMPACT_INK[impactLabel(f.impact)]}`}>Impacto {impactLabel(f.impact).toLowerCase()}</span>
                   <span className="text-[11px] font-normal text-slate-400">
                     {CATEGORY_LABEL[f.check.category]}
-                    {f.check.confidence === "inferred" ? " · inferido" : f.check.confidence === "confirmed" ? " · confirmado" : ""}
+                    {" · "}
+                    {confidenceLabel(f.check.confidence)}
                   </span>
                 </p>
                 <dl className="mt-1 space-y-1 pl-5 text-xs leading-relaxed">

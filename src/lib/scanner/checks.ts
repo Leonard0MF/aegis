@@ -26,13 +26,10 @@ export function check(
   status: CheckStatus,
   detail: string,
   cap?: number,
-  confidence?: SecurityCheck["confidence"],
+  /** padrão "observed": a maioria dos checks lê DNS, headers ou respostas públicas diretamente */
+  confidence: NonNullable<SecurityCheck["confidence"]> = "observed",
 ): SecurityCheck {
-  return {
-    id, category, label, weight, status, detail,
-    ...(cap !== undefined ? { cap } : {}),
-    ...(confidence ? { confidence } : {}),
-  };
+  return { id, category, label, weight, status, detail, ...(cap !== undefined ? { cap } : {}), confidence };
 }
 
 function tlsChecks(t: TlsInfo | null): SecurityCheck[] {

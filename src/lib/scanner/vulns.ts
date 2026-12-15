@@ -286,6 +286,8 @@ export function vulnChecks(
       check(
         "vulns", "vulns", "Vulnerabilidades conhecidas (CVE)", 10, "pass",
         `Nenhuma CVE para ${checked.join(", ")}${missing}`,
+        undefined,
+        "inferred", // "nenhuma CVE" também é dedução pela versão anunciada
       ),
     ];
   }
