@@ -84,9 +84,9 @@ export function remediationFor(c: Pick<SecurityCheck, "id" | "detail">, r?: Pick
     case "dmarc": {
       const d = r?.email?.dmarc;
       const policy = d?.inheritedFrom ? (d.subdomainPolicy ?? d.policy) : d?.policy;
-      if (d?.record && policy === "none") {
+      if ((d?.record && policy === "none") || /^Política none/.test(c.detail)) {
         return (
-          (d.reporting ? "" : "Adicione rua=mailto:… ao registro para receber os relatórios agregados. ") +
+          (d && !d.reporting ? "Adicione rua=mailto:… ao registro para receber os relatórios agregados. " : "") +
           "Antes de subir para quarantine/reject, confirme nos relatórios que SPF e DKIM passam alinhados com o seu domínio " +
           "para todos os serviços que enviam em seu nome (caixa de e-mail, newsletter, emissor de nota fiscal, CRM, site). " +
           "Senão, e-mails legítimos vão para o spam ou são recusados. Depois suba em etapas: quarantine com pct=25, 50, 100 e, por fim, reject."

@@ -7,6 +7,7 @@ import { CATEGORY_LABEL, CATEGORY_ORDER } from "@/components/SecurityStatus";
 import { scoreTier } from "@/lib/assets";
 import { byDomain, certDaysLeft, diffScans, isOpen } from "@/lib/analytics";
 import { remediationFor } from "@/lib/remediation";
+import { findings, impactLabel } from "@/lib/findings";
 import { coverageNote } from "@/lib/coverage";
 import { plural, word } from "@/lib/plural";
 import { useNowMinute, useScanHistory } from "@/lib/storage/useScanHistory";
@@ -18,6 +19,7 @@ const INK: Record<CheckStatus, { label: string; text: string; chip: string }> = 
   pass: { label: "OK", text: "text-teal-700", chip: "bg-teal-50 text-teal-800 ring-teal-200" },
   info: { label: "Info", text: "text-slate-600", chip: "bg-slate-50 text-slate-600 ring-slate-200" },
 };
+const IMPACT_INK: Record<string, string> = { Crítico: "text-red-700", Alto: "text-red-700", Médio: "text-amber-700", Baixo: "text-slate-500" };
 const TIER_INK = { ok: "text-teal-700", warn: "text-amber-700", bad: "text-red-700" };
 
 const fmt = (iso: string) =>
@@ -40,6 +42,7 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
   const tier = scoreTier(r.score);
   const open = r.checks.filter((c) => isOpen(c.status) && !c.optional).sort(byPriority);
   const optional = r.checks.filter((c) => isOpen(c.status) && c.optional);
+  const items = findings(r.checks, r);
   const fails = open.filter((c) => c.status === "fail").length;
   const kev = (r.vulns ?? []).filter((v) => v.kev);
   const diff = previous ? diffScans(previous, r) : null;
@@ -97,27 +100,44 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
         )}
       </p>
 
-      {/* recomendações */}
-      {open.length > 0 && (
+      {/* achados: o que encontramos / como um atacante usaria / como corrigir, por impacto real */}
+      {items.length > 0 && (
         <>
-          <H2>Recomendações (por prioridade)</H2>
-          <ol className="space-y-3">
-            {open.map((c, i) => {
-              const fix = remediationFor(c, r);
-              return (
-                <li key={c.id} className="flex gap-3 break-inside-avoid">
-                  <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-slate-400">{i + 1}.</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">
-                      {c.label} <Chip status={c.status} />
-                      <span className="ml-1.5 text-[11px] font-normal text-slate-400">{CATEGORY_LABEL[c.category]}</span>
-                    </p>
-                    <p className="text-xs text-slate-600">{c.detail}</p>
-                    {fix && <p className="mt-0.5 text-xs text-slate-900"><span className="font-medium">Como corrigir:</span> {fix}</p>}
+          <H2>Achados (por impacto)</H2>
+          <ol className="space-y-5">
+            {items.map((f, i) => (
+              <li key={f.check.id} className="break-inside-avoid">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+                  <span className="font-mono text-xs font-normal text-slate-400">{i + 1}.</span>
+                  {f.check.label}
+                  <span className={`text-[11px] font-medium ${IMPACT_INK[impactLabel(f.impact)]}`}>Impacto {impactLabel(f.impact).toLowerCase()}</span>
+                  <span className="text-[11px] font-normal text-slate-400">
+                    {CATEGORY_LABEL[f.check.category]}
+                    {f.check.confidence === "inferred" ? " · inferido" : f.check.confidence === "confirmed" ? " · confirmado" : ""}
+                  </span>
+                </p>
+                <dl className="mt-1 space-y-1 pl-5 text-xs leading-relaxed">
+                  <div>
+                    <dt className="font-medium text-slate-900">O que encontramos</dt>
+                    <dd className="text-slate-700 break-words">{f.found}</dd>
                   </div>
-                </li>
-              );
-            })}
+                  <div>
+                    <dt className="font-medium text-slate-900">Como um atacante poderia usar isso</dt>
+                    <dd className="text-slate-700">{f.attack}</dd>
+                  </div>
+                  {f.fix.length > 0 && (
+                    <div>
+                      <dt className="font-medium text-slate-900">Como corrigir</dt>
+                      <dd>
+                        <ol className="list-decimal space-y-0.5 pl-4 text-slate-700">
+                          {f.fix.map((step) => <li key={step}>{step}</li>)}
+                        </ol>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </li>
+            ))}
           </ol>
         </>
       )}
