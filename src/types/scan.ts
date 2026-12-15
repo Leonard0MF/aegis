@@ -109,6 +109,11 @@ export interface Vulnerability {
   /** está no catálogo CISA KEV (exploração ativa confirmada) */
   kev: boolean;
   url: string;
+  /**
+   * "low": o NVD lista o produto como vulnerável sem nenhuma faixa de versão ("todas as versões").
+   * Fica num balde à parte para auditoria: sempre inferido, não entra nos totais nem na nota.
+   */
+  confidence?: "low";
 }
 
 export interface VulnTotals {
@@ -118,6 +123,8 @@ export interface VulnTotals {
   high: number;
   medium: number;
   low: number;
+  /** CVEs de baixa confiança (sem faixa de versão no NVD), fora dos totais acima */
+  lowConfidence?: number;
 }
 
 export interface ReputationEntry {
@@ -215,6 +222,8 @@ export interface ScanResult {
   /** até 15 CVEs por tecnologia (as mais graves); os totais reais ficam em vulnTotals */
   vulns?: Vulnerability[];
   vulnTotals?: VulnTotals;
+  /** CVEs sem faixa de versão no NVD (baixa confiança, até 20): não afetam a nota */
+  vulnsLowConfidence?: Vulnerability[];
   reputation?: ReputationEntry[];
   securityTxt?: boolean;
   surface?: SurfaceInfo;

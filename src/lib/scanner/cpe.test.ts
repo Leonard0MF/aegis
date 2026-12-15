@@ -55,6 +55,21 @@ describe("matchCve com fixtures reais do NVD", () => {
   });
 });
 
+describe("nvdToVulns: balde de baixa confiança", () => {
+  it("CVE com o produto vulnerável mas sem faixa volta marcada como baixa confiança", () => {
+    const item = {
+      cve: {
+        id: "CVE-0000-0001",
+        descriptions: [{ lang: "en", value: "x" }],
+        configurations: [{ nodes: [{ cpeMatch: [{ vulnerable: true, criteria: "cpe:2.3:a:wordpress:wordpress:*:*:*:*:*:*:*:*" }] }] }],
+      },
+    } as NvdItem;
+    const [v] = nvdToVulns([item], { name: "WordPress", version: "6.9.4", cpe: WP });
+    expect(v.confidence).toBe("low");
+    expect(v.fixedIn).toBeUndefined();
+  });
+});
+
 describe("matchCve: regras sintéticas", () => {
   const range = (m: object): NvdConfiguration[] => [
     { nodes: [{ operator: "OR", cpeMatch: [{ vulnerable: true, criteria: "cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*", ...m }] }] },

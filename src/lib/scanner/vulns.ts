@@ -117,12 +117,14 @@ export interface NvdItem {
 /**
  * O `virtualMatchString` do NVD devolve CVEs que só citam o produto como plataforma (plugin X em WordPress)
  * ou cujas faixas não incluem a versão. Por isso cada CVE é conferida aqui contra as `configurations`.
+ * CVEs que citam o produto como vulnerável mas sem faixa nenhuma voltam com `confidence: "low"`.
  */
 export function nvdToVulns(items: NvdItem[], t: Pick<DetectedTech, "name" | "version" | "cpe">): Vulnerability[] {
   const out: Vulnerability[] = [];
   for (const { cve } of items) {
     const verdict = matchCve(cve.configurations, t.cpe!, t.version!);
-    if (!verdict.match) continue;
+    const unbounded = !verdict.match && verdict.reason === "unbounded";
+    if (!verdict.match && !unbounded) continue;
     const m = cve.metrics;
     const metric = m?.cvssMetricV31?.[0] ?? m?.cvssMetricV30?.[0] ?? m?.cvssMetricV40?.[0] ?? m?.cvssMetricV2?.[0];
     const score = metric?.cvssData.baseScore;
@@ -133,9 +135,10 @@ export function nvdToVulns(items: NvdItem[], t: Pick<DetectedTech, "name" | "ver
       severity: severityOf(score),
       cvss: score,
       affects: `${t.name} ${t.version}`,
-      ...(verdict.fixedIn ? { fixedIn: verdict.fixedIn } : {}),
+      ...(verdict.match && verdict.fixedIn ? { fixedIn: verdict.fixedIn } : {}),
       kev: false,
       url: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
+      ...(unbounded ? { confidence: "low" as const } : {}),
     });
   }
   return out;
@@ -178,7 +181,7 @@ const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3
 export async function lookupVulns(
   techs: DetectedTech[],
   signal?: AbortSignal,
-): Promise<{ vulns: Vulnerability[]; totals: VulnTotals; unavailable: string[] }> {
+): Promise<{ vulns: Vulnerability[]; totals: VulnTotals; unavailable: string[]; lowConfidence: Vulnerability[] }> {
   const targets = techs.filter((t) => t.version && (t.npm || t.cpe)).slice(0, 8);
   const [kev, ...lists] = await Promise.all([
     getKev(),
@@ -192,7 +195,15 @@ export async function lookupVulns(
   const out: Vulnerability[] = [];
   const totals: VulnTotals = { total: 0, kev: 0, critical: 0, high: 0, medium: 0, low: 0 };
   const unavailable: string[] = [];
-  for (const [i, list] of lists.entries()) {
+  const lowConfidence: Vulnerability[] = [];
+  for (const [i, all] of lists.entries()) {
+    const list = all?.filter((v) => v.confidence !== "low");
+    const low = all?.filter((v) => v.confidence === "low") ?? [];
+    if (low.length) {
+      // auditoria: quantas CVEs "todas as versões" o NVD devolveu e foram postas de lado
+      console.info(`[vulns] ${targets[i].name} ${targets[i].version}: ${low.length} CVE(s) sem faixa de versão (baixa confiança): ${low.map((v) => v.id).join(", ")}`);
+      lowConfidence.push(...low.map((v) => ({ ...v, kev: !!kev && [v.id, ...v.aliases].some((id) => kev.byId.has(id)) })));
+    }
     if (!list) {
       unavailable.push(`${targets[i].name} ${targets[i].version}`);
       continue;
@@ -209,7 +220,8 @@ export async function lookupVulns(
     marked.sort((a, b) => Number(b.kev) - Number(a.kev) || RANK[a.severity] - RANK[b.severity] || (b.cvss ?? 0) - (a.cvss ?? 0));
     out.push(...marked.slice(0, MAX_PER_TECH));
   }
-  return { vulns: out, totals, unavailable };
+  if (lowConfidence.length) totals.lowConfidence = lowConfidence.length;
+  return { vulns: out, totals, unavailable, lowConfidence: lowConfidence.slice(0, 20) };
 }
 
 export function vulnChecks(
@@ -229,7 +241,11 @@ export function vulnChecks(
       ),
     ];
   }
-  const missing = unavailable.length ? ` · não consultado (bancos de CVE indisponíveis): ${unavailable.join(", ")}` : "";
+  const low = totals.lowConfidence
+    ? ` · ${totals.lowConfidence} CVE${totals.lowConfidence === 1 ? "" : "s"} sem faixa de versão no NVD (baixa confiança, fora da nota)`
+    : "";
+  const missing =
+    (unavailable.length ? ` · não consultado (bancos de CVE indisponíveis): ${unavailable.join(", ")}` : "") + low;
   if (vulns.length === 0 && unavailable.length === versioned.length) {
     return [
       check(
