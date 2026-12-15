@@ -179,6 +179,24 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
         <dt className="text-slate-500">CAA</dt><dd className="break-all">{r.dns.caa.length ? [...new Set(r.dns.caa)].join(", ") : "nenhum"}</dd>
       </dl>
 
+      {/* reputação: inclui por que uma lista não foi consultada e como ativar */}
+      {r.reputation && r.reputation.length > 0 && (
+        <>
+          <H2>Reputação</H2>
+          <dl className="grid grid-cols-[9rem_1fr] gap-x-4 gap-y-1.5 text-xs">
+            {r.reputation.map((e) => (
+              <div key={`${e.list}-${e.target}`} className="contents">
+                <dt className="text-slate-500">{e.list}</dt>
+                <dd className={e.status === "listed" ? "text-red-700" : e.status === "clean" ? "" : "text-amber-800"}>
+                  {e.status === "clean" ? "limpo" : e.status === "listed" ? "listado" : "não consultado"}
+                  {e.detail && <span className="text-slate-600"> · {e.detail}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+
       {/* todas as verificações */}
       <H2>Todas as verificações</H2>
       <div className="columns-1 gap-8 sm:columns-2 print:columns-2">

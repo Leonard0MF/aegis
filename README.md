@@ -97,6 +97,9 @@ npx tsc --noEmit
 | `NVD_API_KEY` | Não | Chave do NVD: sobe o limite de ~5 para ~50 consultas a cada 30 s ([pedir aqui](https://nvd.nist.gov/developers/request-an-api-key)) |
 | `GOOGLE_SAFE_BROWSING_KEY` | Não | Ativa a consulta ao Google Safe Browsing |
 | `URLHAUS_AUTH_KEY` | Não | Ativa a consulta ao URLhaus (abuse.ch) |
+| `SPAMHAUS_DQS_KEY` | Não | Chave do [Spamhaus Data Query Service](https://www.spamhaus.com/free-trial/sign-up-for-a-free-data-query-service-account/) para consultar DBL/ZEN. Sem ela o Spamhaus recusa as consultas, porque vêm de resolvedores DNS públicos |
+| `SPAMHAUS_RESOLVER` | Não | Alternativa à chave: IP(s) de um resolvedor DNS próprio (separados por vírgula) que consulta as zonas públicas do Spamhaus |
+| `WORDFENCE_API_KEY` | Não | Só como *secret* do GitHub Actions: a Action `wp-index` baixa o feed da Wordfence Intelligence e commita `data/wp-index.json`. Sem ela, plugins e temas de WordPress ficam sem cobertura de CVE |
 | `NEXT_PUBLIC_AEGIS_DEFAULT_TARGET` | Não | Alvo padrão do auto-diagnóstico em localhost (padrão `github.com`) |
 
 A versão exibida na barra lateral vem do campo `version` do `package.json`.
