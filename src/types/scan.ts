@@ -96,7 +96,10 @@ export interface EmailInfo {
     /** registro veio do domínio organizacional; vale a política sp (ou p) */
     inheritedFrom?: string;
   };
+  /** seletores com chave DKIM ativa */
   dkim: string[];
+  /** seletores com registro DKIM de "p=" vazio: chave revogada (RFC 6376 §3.6.1), higiene normal, não falha */
+  dkimRevoked?: string[];
   /** quantos seletores DKIM foram consultados */
   dkimTried?: number;
   /** provedores de e-mail reconhecidos pelo MX/SPF e se o seletor padrão deles é conhecido */

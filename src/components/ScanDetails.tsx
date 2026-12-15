@@ -168,7 +168,12 @@ export function DnsDetails({ data, isLoading }: DetailsProps) {
                   "Ausente"
                 )}
               </Row>
-              <Row label="DKIM">{e.dkim.length ? <Chips items={e.dkim} max={4} /> : <span className="text-dim">não encontrado nos seletores comuns</span>}</Row>
+              <Row label="DKIM">
+                {e.dkim.length ? <Chips items={e.dkim} max={4} /> : <span className="text-dim">não encontrado nos seletores comuns</span>}
+                {(e.dkimRevoked?.length ?? 0) > 0 && (
+                  <span className="text-dim"> · revogado (normal): {e.dkimRevoked!.join(", ")}</span>
+                )}
+              </Row>
               {data.dns.mx.length > 0 && (
                 <Row label="MTA-STS" tone={e.mtaSts.mode === "enforce" ? "ok" : "warn"}>
                   {e.mtaSts.record ? `modo ${e.mtaSts.mode ?? "?"}` : "Ausente"}
