@@ -39,6 +39,12 @@ export const REMEDIATION: Record<string, string> = {
   /* CMS */
   "cms-version":
     "Mantenha o CMS atualizado (é o que de fato protege) e pare de anunciar a versão: remova a meta generator e o <generator> do feed (no WordPress, filtro the_generator retornando vazio), bloqueie readme.html no servidor e, se possível, tire o ?ver= dos assets de /wp-includes/.",
+  "wp-users": "Bloqueie a listagem de usuários para visitantes: restrinja /wp-json/wp/v2/users a usuários autenticados (plugin de segurança ou filtro rest_endpoints) e impeça o redirecionamento de /?author=N. Use logins diferentes do nome público e 2FA.",
+  "wp-xmlrpc": "Se nada usa XML-RPC (app móvel antigo, Jetpack), bloqueie xmlrpc.php no servidor ou desative por plugin.",
+  "wp-debug-log": "Desative WP_DEBUG_LOG em produção, apague wp-content/debug.log e bloqueie *.log no servidor. Revise o log para ver se vazou alguma credencial e, se sim, troque-a.",
+  "wp-uploads-listing": "Desative a listagem de diretórios (Options -Indexes no Apache, autoindex off no nginx) ou coloque um index.php vazio em uploads/.",
+  "wp-default-files": "Apague ou bloqueie readme.html e license.txt na raiz do WordPress (voltam a cada atualização: automatize).",
+  "wp-components": "Remova plugins e temas que não usa e mantenha os demais atualizados.",
   /* vulnerabilidades */
   vulns: "Atualize as bibliotecas e servidores afetados para a versão corrigida indicada em cada CVE.",
   "vulns-kev": "Prioridade máxima: estas CVEs estão sendo exploradas ativamente (CISA KEV). Atualize imediatamente.",

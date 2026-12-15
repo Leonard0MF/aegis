@@ -93,7 +93,7 @@ export interface EmailInfo {
 export interface Technology {
   name: string;
   version?: string;
-  category: "server" | "language" | "framework" | "cms" | "library" | "cdn" | "hosting";
+  category: "server" | "language" | "framework" | "cms" | "plugin" | "theme" | "library" | "cdn" | "hosting";
   /** de onde veio a detecção (header, meta, script…) */
   evidence: string;
   /**
@@ -141,6 +141,34 @@ export interface VulnCoverage {
   wordpress: "wordfence" | "nvd";
   /** data dos dados do índice */
   updated?: string | null;
+}
+
+export interface WpComponent {
+  slug: string;
+  /** do ?ver= dos assets: costuma ser a versão do plugin/tema, mas é inferência */
+  version?: string;
+}
+
+/** Checagens passivas de WordPress (GET em URLs públicas conhecidas, sem wordlist) */
+export interface WpInfo {
+  /** raiz do WordPress no site (pode ser uma subpasta) */
+  root: string;
+  plugins: WpComponent[];
+  themes: WpComponent[];
+  users: {
+    /** por onde a lista de usuários vazou */
+    exposed: ("rest" | "author")[];
+    /** total informado pela API REST (X-WP-Total) ou quantos foram vistos */
+    count: number;
+    /** logins/slugs; mascarados (ad***) se o domínio não foi verificado */
+    logins: string[];
+    masked: boolean;
+  };
+  xmlrpc: boolean;
+  readme: boolean;
+  license: boolean;
+  debugLog: boolean;
+  uploadsListing: boolean;
 }
 
 export interface ReputationEntry {
@@ -238,6 +266,7 @@ export interface ScanResult {
   /** até 15 CVEs por tecnologia (as mais graves); os totais reais ficam em vulnTotals */
   vulns?: Vulnerability[];
   vulnTotals?: VulnTotals;
+  wordpress?: WpInfo;
   /** de onde vieram as vulnerabilidades de WordPress (scans antigos não têm este campo) */
   vulnCoverage?: VulnCoverage;
   /** CVEs sem faixa de versão no NVD (baixa confiança, até 20): não afetam a nota */

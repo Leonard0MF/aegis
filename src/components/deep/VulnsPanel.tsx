@@ -14,6 +14,8 @@ const CATEGORY: Record<Technology["category"], string> = {
   language: "Linguagem",
   framework: "Framework",
   cms: "CMS",
+  plugin: "Plugin WordPress",
+  theme: "Tema WordPress",
   library: "Biblioteca JS",
   cdn: "CDN",
   hosting: "Hospedagem",

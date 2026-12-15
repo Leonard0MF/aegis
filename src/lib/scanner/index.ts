@@ -9,7 +9,8 @@ import { inspectReputation, reputationChecks } from "./reputation";
 import { detectTech } from "./tech";
 import { inspectTls, probeTlsVersions } from "./tls";
 import { lookupVulns, vulnChecks } from "./vulns";
-import { cmsVersionCheck, mergeWpVersion, probeWpVersion, wpRoot } from "./wordpress";
+import { cmsVersionCheck, componentTechs, mergeWpVersion, probeWordPress, probeWpVersion, wpChecks, wpRoot } from "./wordpress";
+import type { WpInfo } from "@/types/scan";
 
 /** Prazo total do scan: fica abaixo do maxDuration (60 s) da rota, com folga para montar a resposta */
 const SCAN_BUDGET_MS = 45_000;
@@ -70,9 +71,14 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
 
   // WordPress detectado: fontes de versão fora da página (readme.html, feed), só no mesmo site
   const wpBase = probe && techs.some((t) => t.name === "WordPress") ? sameSite(probe.finalUrl, domain) : null;
+  let wordpress: WpInfo | undefined;
   if (wpBase) {
     const root = wpRoot(probe!.body, wpBase);
-    techs = mergeWpVersion(techs, await probeWpVersion(root, signal), root);
+    const versionProbe = await probeWpVersion(root, signal);
+    techs = mergeWpVersion(techs, versionProbe, root);
+    const core = techs.find((t) => t.name === "WordPress")?.version;
+    wordpress = await probeWordPress(domain, root, probe!.body, core, versionProbe.readme.exposed, signal);
+    techs = [...techs, ...componentTechs(wordpress)];
   }
 
   const { vulns, totals: vulnTotals, unavailable, lowConfidence, coverage } = await lookupVulns(techs, signal);
@@ -89,6 +95,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     ...emailChecks(email, dnsInfo.mx.length > 0),
     ...vulnChecks(vulns, vulnTotals, techs, unavailable, coverage),
     ...[cmsVersionCheck(techs)].filter((c) => c !== null),
+    ...(wordpress ? wpChecks(wordpress) : []),
     ...reputationChecks(reputation),
     check(
       "security-txt", "headers", "security.txt", 2,
@@ -122,6 +129,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     vulns,
     vulnTotals,
     ...(coverage ? { vulnCoverage: coverage } : {}),
+    ...(wordpress ? { wordpress } : {}),
     ...(lowConfidence.length ? { vulnsLowConfidence: lowConfidence } : {}),
     reputation,
     securityTxt,
