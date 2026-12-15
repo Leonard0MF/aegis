@@ -42,8 +42,11 @@ Não tem conta nem banco de dados. O histórico de scans fica no navegador (loca
 ### Nota
 
 A nota é uma média ponderada das verificações: `pass` vale o peso cheio e `warn` vale metade.
-Achados graves **limitam** a nota, independentemente do resto. Exemplos: arquivo sensível exposto
-(máximo 20 se crítico, 50 se de severidade alta), CVE explorada ativamente (40), subdomain takeover (30), domínio em lista de bloqueio (30).
+Achados graves **confirmados com evidência** limitam a nota, independentemente do resto: arquivo sensível exposto com o
+conteúdo validado (máximo 20 se crítico, 50 se de severidade alta, incluindo `wp-content/debug.log`), porta crítica aberta (40),
+subdomain takeover (30), domínio em lista de bloqueio (30). CVE deduzida da versão anunciada é **inferida**: pesa na média,
+mas não limita a nota. A exceção é CVE do catálogo CISA KEV com a versão corroborada por mais de uma fonte (ex.: meta generator
+\+ `?ver=` dos assets), que limita a 40. A fórmula completa está em `src/lib/scoring.ts`.
 Faixas: A ≥ 90, B ≥ 80, C ≥ 65, D ≥ 50, F < 50.
 
 ## Passivo por padrão, ativo só com autorização
@@ -145,6 +148,11 @@ src/
 - **HTML hostil:** a detecção de tecnologias usa busca linear, sem regex com retrocesso quadrático (ReDoS).
 - **Headers:** CSP com nonce e `strict-dynamic`, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP.
 - **Abuso da API:** limite de requisições por IP no Vercel Firewall (ver abaixo).
+- **Relatórios não ficam no servidor:** `/report?d=<domínio>` é montado no navegador a partir do histórico salvo no
+  `localStorage` de quem fez o scan. Nenhuma API guarda ou devolve relatórios, então trocar o domínio na URL não mostra o
+  relatório de outra pessoa: mostra "nenhum scan deste domínio neste navegador". Quem quiser ver a postura de um domínio
+  precisa escanear ele mesmo (o scan passivo usa só dados públicos, por design). Se um dia os relatórios forem guardados no
+  servidor, aí sim precisam de ID aleatório e controle de acesso.
 
 ## Deploy na Vercel
 

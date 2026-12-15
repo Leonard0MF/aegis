@@ -231,6 +231,13 @@ function Report({ r, previous, nowMinute }: { r: ScanResult; previous?: ScanResu
   );
 }
 
+/**
+ * Por que `/report?d=<domínio>` não vaza relatórios entre usuários: o relatório é montado aqui, no
+ * cliente, a partir do histórico em localStorage deste navegador (useScanHistory). Não existe API que
+ * guarde ou devolva relatórios; trocar o domínio na URL só encontra scans que o próprio visitante fez.
+ * Se os relatórios passarem a ser persistidos no servidor, a URL precisa virar um ID aleatório não
+ * adivinhável com controle de acesso ao dono do scan.
+ */
 export default function ReportView({ domain }: { domain: string }) {
   const history = useScanHistory();
   const nowMinute = useNowMinute();
