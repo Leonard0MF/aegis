@@ -253,7 +253,8 @@ export function vulnChecks(
   unavailable: string[] = [],
   coverage?: VulnCoverage,
 ): SecurityCheck[] {
-  const versioned = techs.filter((t) => t.version && (t.npm || t.cpe || t.wp));
+  // só o que de fato foi consultado: plugins/temas de WordPress só entram com o índice da Wordfence
+  const versioned = techs.filter((t) => t.version && (t.npm || t.cpe || (t.wp && coverage?.wordpress === "wordfence")));
   if (versioned.length === 0) {
     return [
       check(

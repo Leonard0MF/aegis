@@ -48,3 +48,17 @@ describe("KEV limita a nota só com versão corroborada", () => {
     expect(v.confidence).toBe("inferred");
   });
 });
+
+describe("vulnChecks não diz que consultou o que não consultou", () => {
+  it("sem índice da Wordfence, plugins não aparecem como 'nenhuma CVE'", () => {
+    const totals: VulnTotals = { total: 0, kev: 0, critical: 0, high: 0, medium: 0, low: 0 };
+    const techs = [
+      { name: "WordPress", version: "6.9.4", category: "cms" as const, evidence: "meta", cpe: "wordpress:wordpress", wp: { kind: "core" as const, slug: "wordpress" } },
+      { name: "whatsapp-mpi (plugin)", version: "1.1.4", category: "plugin" as const, evidence: "x", wp: { kind: "plugin" as const, slug: "whatsapp-mpi" } },
+    ];
+    const [c] = vulnChecks([], totals, techs, [], { wordpress: "nvd" });
+    expect(c.detail).toMatch(/^Nenhuma CVE para WordPress 6\.9\.4 · cobertura de plugins/);
+    const [w] = vulnChecks([], totals, techs, [], { wordpress: "wordfence", updated: null });
+    expect(w.detail).toMatch(/^Nenhuma CVE para WordPress 6\.9\.4, whatsapp-mpi \(plugin\) 1\.1\.4/);
+  });
+});
