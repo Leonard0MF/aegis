@@ -7,6 +7,7 @@ import Panel from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ScanDetails";
 import { KevBadge, SeverityBadge } from "./Severity";
 import { coverageNote } from "@/lib/coverage";
+import { bannerVulns } from "@/lib/banner";
 
 const CATEGORY: Record<Technology["category"], string> = {
   server: "Servidor",
@@ -26,7 +27,7 @@ export default function VulnsPanel({ data, isLoading }: { data?: ScanResult; isL
   const totals = data?.vulnTotals;
   const tech = data?.tech ?? [];
   const shown = expanded ? vulns : vulns.slice(0, COLLAPSED);
-  const fromBanner = tech.some((t) => t.version && (t.category === "server" || t.category === "language" || t.category === "cms"));
+  const fromBanner = bannerVulns(tech, vulns);
 
   return (
     <Panel

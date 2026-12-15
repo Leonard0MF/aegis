@@ -5,6 +5,7 @@ import { getKev } from "./kev";
 import type { DetectedTech } from "./tech";
 import { compareVersions as cmp } from "./version";
 import { lookupWp, wpIndex } from "./wpvulns";
+import { bannerVulns } from "@/lib/banner";
 import { coverageNote } from "@/lib/coverage";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -287,8 +288,9 @@ export function vulnChecks(
     ];
   }
 
-  const banner = versioned.some((t) => t.cpe);
-  const note = banner ? " · versões do banner do servidor podem ter correção via backport da distribuição" : "";
+  const note = bannerVulns(techs, vulns)
+    ? " · versões do banner do servidor podem ter correção via backport da distribuição"
+    : "";
   const kev = vulns.filter((v) => v.kev);
   const out: SecurityCheck[] = [];
 
