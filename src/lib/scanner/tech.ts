@@ -101,6 +101,33 @@ const CPE: Record<string, string> = {
   OpenResty: "openresty:openresty",
 };
 
+/**
+ * Versão do core pelo ?ver= dos assets de /wp-includes/ (o WordPress usa a versão do core nesses assets).
+ * Pega a mais frequente para não confundir com um asset de versão própria.
+ */
+export function coreAssetVersion(html: string): string | undefined {
+  const counts = new Map<string, number>();
+  const re = /\/wp-includes\/[^"'\s?]{1,200}\?ver=(\d+\.\d+(?:\.\d+)?)\b/gi;
+  let m: RegExpExecArray | null;
+  let n = 0;
+  while ((m = re.exec(html)) && n++ < 200) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/**
+ * Junta fontes de versão a uma tecnologia. A versão final é a apontada pelo maior número de fontes;
+ * `versionSources` lista só as que concordam com ela.
+ */
+export function withVersionSources<T extends Technology>(t: T, sources: { source: string; version: string }[]): T {
+  const all = [...(t.versionSources ?? []).map((s) => ({ source: s, version: t.version! })), ...sources].filter((s) => s.version);
+  if (all.length === 0) return t;
+  const votes = new Map<string, number>();
+  for (const s of all) votes.set(s.version, (votes.get(s.version) ?? 0) + 1);
+  const version = [...votes.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const agreeing = [...new Set(all.filter((s) => s.version === version).map((s) => s.source))];
+  return { ...t, version, versionSources: agreeing };
+}
+
 export function detectTech(h: Headers | null, html: string): DetectedTech[] {
   const found = new Map<string, DetectedTech>();
   const add = (t: DetectedTech) => {
@@ -139,8 +166,16 @@ export function detectTech(h: Headers | null, html: string): DetectedTech[] {
       else add({ name: g.split(/\s/)[0], version: ver(g), category: "cms", evidence: `meta generator: ${g}` });
     }
     if (/\/wp-content\/|\/wp-includes\//i.test(html) && !found.has("WordPress")) {
-      const v = /wp-includes\/[^"'\s?]{1,200}\?ver=(\d+\.\d+(?:\.\d+)?)/i.exec(html)?.[1];
-      add({ name: "WordPress", version: v, category: "cms", evidence: "caminhos /wp-content/" });
+      add({ name: "WordPress", category: "cms", evidence: "caminhos /wp-content/" });
+    }
+    const wp = found.get("WordPress");
+    if (wp) {
+      // fontes da versão do core na própria página
+      const sources: { source: string; version: string }[] = [];
+      if (wp.evidence.startsWith("meta generator") && wp.version) sources.push({ source: "meta generator", version: wp.version });
+      const core = coreAssetVersion(html);
+      if (core) sources.push({ source: "?ver= em /wp-includes/", version: core });
+      found.set("WordPress", withVersionSources(wp, sources));
     }
     if (/__NEXT_DATA__|\/_next\/static\//.test(html)) add({ name: "Next.js", category: "framework", evidence: "assets /_next/" });
     if (/\/_nuxt\//.test(html)) add({ name: "Nuxt", category: "framework", evidence: "assets /_nuxt/" });

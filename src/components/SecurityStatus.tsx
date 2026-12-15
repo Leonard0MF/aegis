@@ -27,11 +27,12 @@ export const CATEGORY_LABEL: Record<CheckCategory, string> = {
   vulns: "Vulnerabilidades",
   reputation: "Reputação",
   surface: "Superfície de ataque",
+  cms: "WordPress / CMS",
   exposure: "Exposição (testes ativos)",
 };
 
 export const CATEGORY_ORDER: CheckCategory[] = [
-  "exposure", "vulns", "surface", "reputation", "tls", "transport", "headers", "cookies", "email", "dns",
+  "exposure", "vulns", "cms", "surface", "reputation", "tls", "transport", "headers", "cookies", "email", "dns",
 ];
 
 export default function SecurityStatus({

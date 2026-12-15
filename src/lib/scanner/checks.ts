@@ -224,7 +224,7 @@ function headerChecks(h: Headers | null): SecurityCheck[] {
     check(
       "info-leak", "headers", "Exposição de versão do servidor", 3,
       leaks.length ? "warn" : "pass",
-      leaks.length ? leaks.map(([n, v]) => `${n}: ${v}`).join(" · ") : "Nenhuma versão de software exposta",
+      leaks.length ? leaks.map(([n, v]) => `${n}: ${v}`).join(" · ") : "Nenhuma versão de software nos headers da resposta",
     ),
   );
 

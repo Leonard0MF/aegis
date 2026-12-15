@@ -9,6 +9,7 @@ import { inspectReputation, reputationChecks } from "./reputation";
 import { detectTech } from "./tech";
 import { inspectTls, probeTlsVersions } from "./tls";
 import { lookupVulns, vulnChecks } from "./vulns";
+import { cmsVersionCheck, mergeWpVersion, probeWpVersion, wpRoot } from "./wordpress";
 
 /** Prazo total do scan: fica abaixo do maxDuration (60 s) da rota, com folga para montar a resposta */
 const SCAN_BUDGET_MS = 45_000;
@@ -26,6 +27,13 @@ export class ScanError extends Error {
 async function hasSecurityTxt(domain: string, signal: AbortSignal): Promise<boolean> {
   const r = await request(new URL(`https://${domain}/.well-known/security.txt`), { maxBody: 8192, timeoutMs: 5000, signal });
   return !!r && r.status === 200 && /^contact:/im.test(r.body) && !/<html/i.test(r.body);
+}
+
+/** URL final da página, se ainda for o domínio escaneado (ou o www dele); null se redirecionou para outro site */
+function sameSite(finalUrl: string, domain: string): string | null {
+  const host = new URL(finalUrl).hostname.toLowerCase();
+  const d = domain.toLowerCase();
+  return host === d || host === `www.${d}` || `www.${host}` === d ? finalUrl : null;
 }
 
 /** Executa o scan completo. `ips` já devem ter sido validados como públicos. */
@@ -58,7 +66,15 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
   }
   if (tls) tls.versions = versions;
 
-  const techs = detectTech(probe?.headers ?? null, probe?.body ?? "");
+  let techs = detectTech(probe?.headers ?? null, probe?.body ?? "");
+
+  // WordPress detectado: fontes de versão fora da página (readme.html, feed), só no mesmo site
+  const wpBase = probe && techs.some((t) => t.name === "WordPress") ? sameSite(probe.finalUrl, domain) : null;
+  if (wpBase) {
+    const root = wpRoot(probe!.body, wpBase);
+    techs = mergeWpVersion(techs, await probeWpVersion(root, signal), root);
+  }
+
   const { vulns, totals: vulnTotals, unavailable, lowConfidence, coverage } = await lookupVulns(techs, signal);
 
   const overHttps = !!probe && probe.finalUrl.startsWith("https://");
@@ -72,6 +88,7 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     }),
     ...emailChecks(email, dnsInfo.mx.length > 0),
     ...vulnChecks(vulns, vulnTotals, techs, unavailable, coverage),
+    ...[cmsVersionCheck(techs)].filter((c) => c !== null),
     ...reputationChecks(reputation),
     check(
       "security-txt", "headers", "security.txt", 2,
@@ -99,7 +116,9 @@ export async function runScan(domain: string, ips: string[]): Promise<ScanResult
     checks,
     geo,
     email,
-    tech: techs.map(({ name, version, category, evidence }) => ({ name, version, category, evidence })),
+    tech: techs.map(({ name, version, category, evidence, versionSources }) => ({
+      name, version, category, evidence, ...(versionSources ? { versionSources } : {}),
+    })),
     vulns,
     vulnTotals,
     ...(coverage ? { vulnCoverage: coverage } : {}),

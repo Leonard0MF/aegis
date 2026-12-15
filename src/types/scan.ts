@@ -10,6 +10,7 @@ export type CheckCategory =
   | "vulns"
   | "reputation"
   | "surface"
+  | "cms"
   | "exposure";
 
 export type Severity = "critical" | "high" | "medium" | "low";
@@ -95,6 +96,11 @@ export interface Technology {
   category: "server" | "language" | "framework" | "cms" | "library" | "cdn" | "hosting";
   /** de onde veio a detecção (header, meta, script…) */
   evidence: string;
+  /**
+   * Onde a versão apareceu (ex.: "meta generator", "?ver= em /wp-includes/", "feed RSS").
+   * Mais de uma fonte concordando = versão corroborada (ver scoring.ts).
+   */
+  versionSources?: string[];
 }
 
 export interface Vulnerability {

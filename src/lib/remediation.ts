@@ -36,6 +36,9 @@ export const REMEDIATION: Record<string, string> = {
   dkim: "Ative a assinatura DKIM no provedor de e-mail e publique a chave no DNS.",
   "mta-sts": "Publique MTA-STS (_mta-sts TXT + política em https://mta-sts.<domínio>/.well-known/mta-sts.txt).",
   "tls-rpt": "Publique _smtp._tls com rua= para receber relatórios de falhas de TLS na entrega de e-mail.",
+  /* CMS */
+  "cms-version":
+    "Mantenha o CMS atualizado (é o que de fato protege) e pare de anunciar a versão: remova a meta generator e o <generator> do feed (no WordPress, filtro the_generator retornando vazio), bloqueie readme.html no servidor e, se possível, tire o ?ver= dos assets de /wp-includes/.",
   /* vulnerabilidades */
   vulns: "Atualize as bibliotecas e servidores afetados para a versão corrigida indicada em cada CVE.",
   "vulns-kev": "Prioridade máxima: estas CVEs estão sendo exploradas ativamente (CISA KEV). Atualize imediatamente.",
