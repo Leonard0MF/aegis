@@ -1,15 +1,13 @@
 "use client";
 
-import type { RefObject } from "react";
 import type { GeoInfo, GeoLocation, ScanResult } from "@/types/scan";
-import Globe, { type GlobeCamera, type MarkerKind } from "@/components/globe/Globe";
-import Panel from "@/components/ui/Panel";
+import type { MarkerKind } from "@/components/globe/Globe";
 import { ANYCAST } from "@/lib/infra";
 
 const KIND_META: Record<MarkerKind, { label: string; dot: string }> = {
-  server: { label: "Servidor web", dot: "bg-accent" },
-  mail: { label: "E-mail (MX)", dot: "bg-info" },
-  origin: { label: "Origem do scan (servidor do AEGIS)", dot: "bg-warn" },
+  server: { label: "Servidor web", dot: "bg-fg" },
+  mail: { label: "E-mail (MX)", dot: "bg-dim" },
+  origin: { label: "Origem do scan (servidor do AEGIS)", dot: "bg-line-strong" },
 };
 
 export function Legend() {
@@ -43,7 +41,7 @@ function Location({ g, kind }: { g: GeoLocation; kind: MarkerKind }) {
           {place || "Local desconhecido"}
           {anycast && (
             <span
-              className="ml-2 rounded-full bg-info/10 px-1.5 py-px text-[10px] text-info ring-1 ring-inset ring-info/20 align-middle"
+              className="ml-2 rounded border border-line px-1.5 py-px text-[10px] text-muted align-middle"
               title="Rede anycast/CDN: este IP é atendido de vários datacenters. A cidade mostrada é a sede registrada do provedor."
             >
               anycast
@@ -79,56 +77,5 @@ export function ServerList({ geo }: { geo: GeoInfo }) {
         <Location key={`${kind}-${g.ip}`} g={g} kind={kind} />
       ))}
     </ul>
-  );
-}
-
-interface ServerMapProps {
-  data?: ScanResult;
-  isLoading: boolean;
-  /** elemento onde o globo fica; o modo mapa mede ele para animar a partir daqui */
-  slotRef?: RefObject<HTMLDivElement | null>;
-  camera?: RefObject<GlobeCamera>;
-  /** esconde/pausa este globo enquanto o de tela cheia está aberto */
-  globeHidden?: boolean;
-}
-
-export default function ServerMap({ data, isLoading, slotRef, camera, globeHidden = false }: ServerMapProps) {
-  const geo = data?.geo;
-  return (
-    <Panel
-      title="Infraestrutura"
-      subtitle={data ? `Onde ficam os servidores de ${data.domain}` : "Localização dos servidores"}
-    >
-      <div ref={slotRef} className="aspect-square w-full max-w-[420px] mx-auto">
-        <Globe
-          geo={isLoading ? undefined : geo}
-          focusKey={isLoading ? "loading" : data ? scanKey(data) : "empty"}
-          camera={camera}
-          paused={globeHidden}
-          className={`h-full w-full ${globeHidden ? "invisible" : ""}`}
-        />
-      </div>
-      <div className="mt-2 space-y-3">
-        <Legend />
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-10 rounded-lg bg-panel-2 animate-pulse" />
-            ))}
-          </div>
-        ) : !data ? (
-          <p className="text-sm text-dim py-3">Faça um scan para ver a localização dos servidores.</p>
-        ) : !geo ? (
-          <p className="text-sm text-dim py-3">Este scan é anterior ao mapa. Escaneie de novo para ver a localização.</p>
-        ) : (
-          <ServerList geo={geo} />
-        )}
-        {geo && (
-          <p className="text-[11px] text-dim leading-relaxed">
-            Localização aproximada por IP. Serviços com CDN/anycast podem aparecer na sede do provedor.
-          </p>
-        )}
-      </div>
-    </Panel>
   );
 }
