@@ -1,32 +1,60 @@
 @import "tailwindcss";
 
 /*
- * AEGIS — "Controle de missão"
- * Azul-petróleo profundo, painéis suaves, acentos verde-água (ok) e âmbar (atenção).
- * Use sempre os tokens abaixo (bg-panel, text-muted, border-line, text-ok…) em vez de cores soltas.
+ * AEGIS · direção C
+ * App: console técnico escuro e neutro (grafite), denso, sem glow.
+ * Relatório/PDF: editorial claro (tokens paper-*).
+ * COR SÓ PARA SEVERIDADE: crítico, alto, médio, baixo, ok. Todo o resto é escala de cinza.
+ * Use sempre os tokens (bg-panel, text-muted, border-line, text-sev-medium…), nunca cores soltas.
  */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-serif: var(--font-source-serif);
+  --font-paper: var(--font-inter);
+  --font-paper-mono: var(--font-jet-mono);
 }
 
 /* static: as variáveis sempre existem em :root (usadas também via var() no SVG/canvas) */
 @theme static {
-  --color-canvas: #0b1622;
-  --color-panel: #0f1f2e;
-  --color-panel-2: #142839;
-  --color-line: #1c3346;
-  --color-line-strong: #29475f;
+  --color-canvas: #0e0f11;
+  --color-panel: #131518;
+  --color-panel-2: #1b1e23;
+  --color-line: #26292f;
+  --color-line-strong: #343841;
 
-  --color-fg: #e6edf3;
-  --color-muted: #8da4b8;
-  --color-dim: #5d768b;
+  --color-fg: #e8e9eb;
+  --color-muted: #b4b9c0;
+  --color-dim: #8b929b;
 
-  --color-accent: #3dd6c0;
-  --color-ok: #3dd6c0;
-  --color-warn: #f2b84b;
-  --color-bad: #f07167;
-  --color-info: #7fa7cf;
+  /* ação primária: neutra (botão claro), nunca colorida */
+  --color-accent: #e8e9eb;
+
+  /* escala de severidade (a mesma do relatório) */
+  --color-sev-critical: #f97066;
+  --color-sev-high: #f79009;
+  --color-sev-medium: #eaaa08;
+  --color-sev-low: #9ba1a9;
+  --color-sev-ok: #32d583;
+
+  /* aliases legados → severidade */
+  --color-ok: #32d583;
+  --color-warn: #eaaa08;
+  --color-bad: #f97066;
+  --color-info: #9ba1a9;
+
+  /* relatório (papel claro) */
+  --color-paper: #fafaf7;
+  --color-paper-2: #f2f0ea;
+  --color-paper-line: #e4e2dc;
+  --color-paper-ink: #1a1a1a;
+  --color-paper-muted: #475467;
+  --color-paper-faint: #98a2b3;
+  --color-paper-critical: #b42318;
+  --color-paper-high: #b54708;
+  --color-paper-medium: #a15c07;
+  --color-paper-low: #475467;
+  --color-paper-ok: #067647;
 
   --animate-fade-in: fade-in 0.35s ease-out both;
 }
@@ -49,7 +77,7 @@ body {
   background: var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: "zero";
 }
 
 /* Scrollbar discreta, combinando com os painéis */
@@ -58,13 +86,9 @@ body {
   scrollbar-color: var(--color-line-strong) transparent;
 }
 
-/* Fundo do app: petróleo com dois brilhos bem suaves (substitui o globo de fundo) */
+/* Fundo do app: liso, sem brilhos */
 .app-bg {
   background-color: var(--color-canvas);
-  background-image:
-    radial-gradient(900px 500px at 85% -10%, rgb(61 214 192 / 0.07), transparent 70%),
-    radial-gradient(700px 500px at -10% 110%, rgb(127 167 207 / 0.06), transparent 70%);
-  background-attachment: fixed;
 }
 
 /* Esconde a barra de rolagem (ex.: menu horizontal no mobile) mantendo o scroll */
@@ -76,7 +100,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  background: color-mix(in oklab, var(--color-fg) 25%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

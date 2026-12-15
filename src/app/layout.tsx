@@ -1,20 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { inter, jetMono, plexMono, plexSans, serif } from "./fonts";
 import { connection } from "next/server";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Aegis — Security Scanner",
+  title: "AEGIS · scanner de segurança",
   description: "Scanner de segurança de domínios: TLS, headers, cookies e DNS",
 };
 
@@ -28,7 +18,7 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${plexSans.variable} ${plexMono.variable} ${serif.variable} ${inter.variable} ${jetMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-canvas text-fg">{children}</body>
     </html>

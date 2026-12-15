@@ -1,5 +1,6 @@
 import type { ScanResult, SecurityCheck } from "@/types/scan";
 import { remediationFor } from "./remediation";
+import { LEVEL_LABEL, levelOf, type Level } from "./severity";
 
 /**
  * Achados no formato de relatório de segurança ofensiva:
@@ -229,7 +230,7 @@ export interface Finding {
 const DEFAULT_ATTACK = "Configuração abaixo do recomendado; isoladamente o risco é baixo, mas soma com outras falhas.";
 
 /** Ordem por impacto real: impacto do achado, falha antes de atenção, confirmado antes de inferido. */
-export function findings(checks: SecurityCheck[], r: Ctx & Pick<ScanResult, "email" | "tech">): Finding[] {
+export function findings(checks: SecurityCheck[], r: Ctx): Finding[] {
   return checks
     .filter((c) => (c.status === "fail" || c.status === "warn") && !c.optional)
     .map((c) => {
@@ -248,5 +249,13 @@ export function findings(checks: SecurityCheck[], r: Ctx & Pick<ScanResult, "ema
     .sort((a, b) => b.impact - a.impact || b.check.weight - a.check.weight);
 }
 
-/** Rótulo de impacto para o relatório */
-export const impactLabel = (n: number) => (n >= 9 ? "Crítico" : n >= 7 ? "Alto" : n >= 4 ? "Médio" : "Baixo");
+/** Rótulo de impacto (mesma escala do app e do relatório) */
+export const impactLabel = (n: number) => LEVEL_LABEL[levelOf(n)];
+
+/** Contagem por nível: achados abertos por severidade + checks aprovados como "OK" */
+export function levelCounts(checks: SecurityCheck[], r: Ctx): Record<Level, number> {
+  const counts: Record<Level, number> = { critical: 0, high: 0, medium: 0, low: 0, ok: 0 };
+  for (const f of findings(checks, r)) counts[levelOf(f.impact)]++;
+  counts.ok = checks.filter((c) => c.status === "pass").length;
+  return counts;
+}
