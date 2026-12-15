@@ -3,7 +3,7 @@
 import type { ActiveInfo, ScanResult, SecurityCheck } from "@/types/scan";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileText, Globe2, X } from "lucide-react";
+import { FileText, Map as MapIcon, X } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import ScoreSummary from "@/components/overview/ScoreSummary";
 import FindingsTable from "@/components/overview/FindingsTable";
@@ -11,9 +11,8 @@ import InfraTable from "@/components/overview/InfraTable";
 import SecurityStatus from "@/components/SecurityStatus";
 import DomainScanner from "@/components/DomainScanner";
 import { DnsDetails, TlsDetails } from "@/components/ScanDetails";
-import { Legend, ServerList, scanKey } from "@/components/ServerMap";
-import Globe, { createCamera, type GlobeCamera } from "@/components/globe/Globe";
-import Panel from "@/components/ui/Panel";
+import InfraMap from "@/components/map/InfraMap";
+import { scanKey } from "@/lib/infra";
 import VulnsPanel from "@/components/deep/VulnsPanel";
 import SurfacePanel from "@/components/deep/SurfacePanel";
 import ReputationPanel from "@/components/deep/ReputationPanel";
@@ -26,12 +25,6 @@ import { getSettings } from "@/lib/storage/settings";
 /** Alvo usado quando o AEGIS roda em localhost/IP e não há domínio próprio para se auto-diagnosticar. */
 const FALLBACK_TARGET = process.env.NEXT_PUBLIC_AEGIS_DEFAULT_TARGET || "github.com";
 
-const MAP_MS = 750;
-const MAP_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-type MapState = "closed" | "opening" | "open" | "closing";
-type Rect = { top: number; left: number; width: number; height: number };
-
 /** Domínio onde o AEGIS está hospedado, ou null se for localhost / IP / host interno. */
 function selfDomain(): string | null {
   const host = window.location.hostname;
@@ -43,14 +36,11 @@ function selfDomain(): string | null {
 
 export default function Home() {
   const [loading, setLoading]       = useState(false);
-  const [mapState, setMapState]     = useState<MapState>("closed");
-  const [overlayRect, setOverlayRect] = useState<Rect | null>(null); // null = tela cheia
   const [error, setError]           = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isSelfScan, setIsSelfScan] = useState(false);
   const booted = useRef(false);
-  const camera = useRef<GlobeCamera>(createCamera()); // rotação compartilhada: painel ↔ tela cheia
-  const mapTimer = useRef<number | undefined>(undefined);
+  const mapDialog = useRef<HTMLDialogElement>(null);
   /** scan cuja superfície está sendo mapeada (uma etapa de um scan antigo não mexe no indicador do atual) */
   const [surfaceKey, setSurfaceKey] = useState<string | null>(null);
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
@@ -102,61 +92,6 @@ export default function Home() {
     [patch],
   );
 
-  /** o mapa cresce a partir do botão "Mapa" e volta para ele ao fechar */
-  const slotRect = (): Rect | null => {
-    const r = document.getElementById("map-toggle")?.getBoundingClientRect();
-    return r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
-  };
-  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const openMap = useCallback(() => {
-    window.clearTimeout(mapTimer.current);
-    const from = slotRect();
-    if (!from || reducedMotion()) {
-      setOverlayRect(null);
-      setMapState("open");
-      return;
-    }
-    // começa exatamente em cima do globo do painel e, no frame seguinte, anima até a tela cheia
-    setOverlayRect(from);
-    setMapState("opening");
-    requestAnimationFrame(() => requestAnimationFrame(() => setOverlayRect(null)));
-    mapTimer.current = window.setTimeout(() => setMapState("open"), MAP_MS);
-  }, []);
-
-  const closeMap = useCallback(() => {
-    window.clearTimeout(mapTimer.current);
-    const to = slotRect();
-    if (!to || reducedMotion()) {
-      setMapState("closed");
-      return;
-    }
-    setMapState("closing");
-    setOverlayRect(to);
-    mapTimer.current = window.setTimeout(() => {
-      setMapState("closed");
-      setOverlayRect(null);
-    }, MAP_MS);
-  }, []);
-
-  // Esc fecha o mapa; trava a rolagem da página enquanto ele está aberto
-  useEffect(() => {
-    if (mapState === "closed") return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeMap();
-    window.addEventListener("keydown", onKey);
-    const html = document.documentElement;
-    const prev = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      html.style.overflow = prev;
-    };
-  }, [mapState, closeMap]);
-
-  useEffect(
-    () => () => window.clearTimeout(mapTimer.current),
-    [],
-  );
 
   const runScan = useCallback(async (domain: string, self = false) => {
     if (!domain) return;
@@ -195,40 +130,17 @@ export default function Home() {
     void runScan(self ?? (settings.defaultTarget || FALLBACK_TARGET), self !== null);
   }, [runScan, show]);
 
-  const mapActive = mapState === "opening" || mapState === "open"; // painel some / mapa em foco
   const dataKey = loading ? "loading" : scanResult ? scanKey(scanResult) : "empty";
 
   return (
     <main className="app-bg min-h-dvh relative lg:h-dvh lg:overflow-hidden">
-      {/* Modo mapa: o globo sai do painel e cresce até a tela cheia (e volta ao fechar) */}
-      {mapState !== "closed" && (
-        <div
-          className="fixed z-20"
-          style={{
-            ...(overlayRect ?? { top: 0, left: 0, width: "100vw", height: "100dvh" }),
-            transition: `top ${MAP_MS}ms ${MAP_EASE}, left ${MAP_MS}ms ${MAP_EASE}, width ${MAP_MS}ms ${MAP_EASE}, height ${MAP_MS}ms ${MAP_EASE}`,
-          }}
-        >
-          <Globe
-            geo={loading ? undefined : scanResult?.geo}
-            focusKey={dataKey}
-            camera={camera}
-            traffic="high"
-            touchAction="none"
-            className="h-full w-full"
-          />
-        </div>
-      )}
-
       <div className="flex flex-col lg:flex-row lg:h-dvh">
-        <Sidebar className={`transition-opacity duration-500 ${mapActive ? "opacity-0 pointer-events-none" : ""}`} />
+        <Sidebar />
 
         <section className="flex-1 min-h-0 min-w-0 flex flex-col px-4 py-5 md:px-8 md:py-6 lg:overflow-hidden">
           <header className="relative z-30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 md:mb-6">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight text-fg">
-                {mapActive ? "Mapa global" : "Visão geral"}
-              </h1>
+              <h1 className="text-xl font-semibold tracking-tight text-fg">Visão geral</h1>
               <p className="text-sm text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {error ? (
                   <span role="alert" className="text-bad">Erro: {error}</span>
@@ -259,7 +171,7 @@ export default function Home() {
                   isLoading={loading}
                 />
               </div>
-              {scanResult && !loading && !mapActive && (
+              {scanResult && !loading && (
                 <Link
                   href={`/report?d=${encodeURIComponent(scanResult.domain)}`}
                   aria-label={`Relatório de ${scanResult.domain}`}
@@ -270,27 +182,22 @@ export default function Home() {
                   <span className="hidden sm:inline">Relatório</span>
                 </Link>
               )}
-              <button
-                id="map-toggle"
-                type="button"
-                onClick={mapActive ? closeMap : openMap}
-                aria-label={mapActive ? "Fechar mapa" : "Abrir mapa"}
-                aria-pressed={mapActive}
-                className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
-              >
-                {mapActive ? <X size={16} /> : <Globe2 size={16} />}
-                <span className="hidden sm:inline">{mapActive ? "Fechar mapa" : "Mapa"}</span>
-              </button>
+              {scanResult?.geo && !loading && (
+                <button
+                  type="button"
+                  onClick={() => mapDialog.current?.showModal()}
+                  aria-haspopup="dialog"
+                  className="shrink-0 inline-flex items-center gap-2 rounded-md border border-line bg-panel px-3 sm:px-3.5 py-2.5 text-sm text-muted hover:text-fg hover:border-line-strong transition-colors whitespace-nowrap"
+                >
+                  <MapIcon size={16} aria-hidden="true" />
+                  <span className="hidden sm:inline">Mapa</span>
+                  <span className="sr-only sm:hidden">Mapa da infraestrutura</span>
+                </button>
+              )}
             </div>
           </header>
 
-          {/* O painel continua montado (só some) para o globo saber para onde voltar ao fechar o mapa */}
-          <div
-            aria-hidden={mapActive}
-            className={`space-y-4 pb-6 transition-opacity duration-500 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mr-2 lg:pr-2 ${
-              mapActive ? "opacity-0 pointer-events-none" : ""
-            }`}
-          >
+          <div className="space-y-4 pb-6 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mr-2 lg:pr-2">
             <ScoreSummary data={scanResult ?? undefined} isLoading={loading} />
 
             {/*
@@ -335,24 +242,29 @@ export default function Home() {
         </section>
       </div>
 
-      {/* Lista de servidores flutuante (só depois que o globo terminou de crescer) */}
-      {mapState === "open" && (
-        <div className="fixed z-30 bottom-4 right-4 left-4 sm:left-auto sm:w-96 max-h-[45dvh] flex animate-fade-in">
-          <Panel
-            title={scanResult ? scanResult.domain : "Mapa global"}
-            subtitle="Arraste para girar · Esc para fechar"
-            className="w-full"
-            bodyClassName="overflow-y-auto space-y-3"
+      {/* Mapa estático da infraestrutura: só os IPs reais (web e MX); Esc ou o botão fecham */}
+      <dialog
+        ref={mapDialog}
+        aria-labelledby="map-title"
+        onClick={(e) => e.target === e.currentTarget && mapDialog.current?.close()}
+        className="m-auto w-[min(64rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] rounded-lg border border-line bg-panel p-0 text-fg backdrop:bg-black/70"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-line px-4 py-2.5">
+          <div className="min-w-0">
+            <h2 id="map-title" className="text-[13px] font-semibold">Infraestrutura no mapa</h2>
+            <p className="text-xs text-dim mt-0.5 font-mono">{scanResult?.domain}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => mapDialog.current?.close()}
+            aria-label="Fechar mapa"
+            className="rounded p-1 text-muted hover:text-fg hover:bg-panel-2"
           >
-            <Legend />
-            {scanResult?.geo ? (
-              <ServerList geo={scanResult.geo} />
-            ) : (
-              <p className="text-sm text-dim">Faça um scan para ver os servidores no mapa.</p>
-            )}
-          </Panel>
-        </div>
-      )}
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="p-4">{scanResult?.geo && <InfraMap geo={scanResult.geo} />}</div>
+      </dialog>
     </main>
   );
 }
