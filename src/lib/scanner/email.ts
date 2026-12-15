@@ -24,8 +24,19 @@ export const MAIL_PROVIDERS: { name: string; mx?: RegExp; spf?: RegExp; selector
   { name: "Mailgun", mx: /(^|\.)mailgun\.org\.?$/i, spf: /mailgun\.org/i, selectors: ["mx", "k1", "smtp", "pic"], fixed: false },
   { name: "SendGrid", spf: /sendgrid\.net/i, selectors: ["s1", "s2", "smtpapi"], fixed: false },
   { name: "Mailchimp/Mandrill", spf: /(servers\.mcsv\.net|spf\.mandrillapp\.com)/i, selectors: ["k1", "k2", "k3", "mandrill"], fixed: false },
+  // a Hostinger usa hostingermail-a/-b/-c hoje; hostingermail1-3, default e hostinger em contas antigas
+  {
+    name: "Hostinger",
+    mx: /(^|\.)hostinger\.(com|io)\.?$/i,
+    spf: /hostinger\.(com|io)/i,
+    selectors: ["hostingermail-a", "hostingermail-b", "hostingermail-c", "hostingermail1", "hostingermail2", "hostingermail3", "default", "hostinger"],
+    fixed: false,
+  },
   { name: "Amazon SES", mx: /amazonaws\.com\.?$/i, spf: /amazonses\.com/i, selectors: [], fixed: false },
 ];
+
+/** Registro DKIM com chave: "p=" vazio é chave revogada (RFC 6376 §3.6.1), não conta. */
+export const hasDkimKey = (r: string) => /(^|;)\s*p=\s*[A-Za-z0-9+/]/i.test(r);
 
 export function mailProviders(mx: string[], spf: string | null): EmailInfo["mailProviders"] {
   return MAIL_PROVIDERS.filter((p) => (p.mx && mx.some((h) => p.mx!.test(h))) || (p.spf && spf && p.spf.test(spf))).map(
@@ -110,7 +121,7 @@ export async function inspectEmail(domain: string, base: DnsInfo): Promise<Email
   const [lookups, dkim, sts, rpt, sec] = await Promise.all([
     spfRecord ? spfLookups(spfRecord) : Promise.resolve(0),
     Promise.all(
-      selectors.map(async (s) => ((await txt(`${s}._domainkey.${domain}`)).some((r) => /p=/i.test(r)) ? s : null)),
+      selectors.map(async (s) => ((await txt(`${s}._domainkey.${domain}`)).some(hasDkimKey) ? s : null)),
     ).then((l) => l.filter((s): s is string => !!s)),
     mtaSts(domain),
     txt(`_smtp._tls.${domain}`).then((l) => l.some((r) => /^v=TLSRPTv1/i.test(r))),
@@ -157,13 +168,18 @@ export function dkimCheck(e: EmailInfo): SecurityCheck {
       "dkim", "email", "DKIM", 0, "info",
       `Não encontrado: o e-mail é do ${fixed.map((p) => p.name).join(" e ")} e o seletor padrão (${fixed.flatMap((p) => p.selectors).join(", ")}) não tem chave publicada. ` +
         `O DKIM provavelmente não foi ativado nesse provedor${tried}`,
+      undefined,
+      "inconclusive",
     );
   }
   const known = providers.map((p) => p.name);
+  // o seletor não é enumerável pelo DNS: não achar não prova que o DKIM está ausente
   return check(
     "dkim", "email", "DKIM", 0, "info",
-    `Inconclusivo: nenhuma chave nos seletores comuns${known.length ? ` e nos do ${known.join(", ")}` : ""}${tried}. ` +
-      "O nome do seletor é livre, então isso não prova que o DKIM está desligado: confira no painel do provedor qual seletor ele usa",
+    `Não encontrado (seletores comuns testados${known.length ? `, incluindo os do ${known.join(", ")}` : ""})${tried}. ` +
+      "Seletores DKIM não podem ser listados pelo DNS, então isso não prova que o DKIM está ausente: confira no painel do provedor qual seletor ele usa",
+    undefined,
+    "inconclusive",
   );
 }
 

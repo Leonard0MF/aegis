@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EmailInfo } from "@/types/scan";
 import { buildChecks } from "./checks";
-import { dkimCheck, mailProviders } from "./email";
+import { dkimCheck, hasDkimKey, mailProviders } from "./email";
 
 const email = (over: Partial<EmailInfo>): EmailInfo => ({
   spf: { record: null, all: null, lookups: 0, includes: [] },
@@ -23,7 +23,7 @@ describe("DKIM: não encontrado × seletor não testado", () => {
     expect(c.detail).toContain("18 seletores testados");
   });
   it("provedor desconhecido: inconclusivo", () => {
-    expect(dkimCheck(email({ mailProviders: [] })).detail).toMatch(/^Inconclusivo/);
+    expect(dkimCheck(email({ mailProviders: [] })).detail).toMatch(/^Não encontrado \(seletores comuns testados\)/);
   });
   it("chave encontrada cita o provedor", () => {
     const c = dkimCheck(email({ dkim: ["google"], mailProviders: [{ name: "Google Workspace", selectors: ["google"], fixed: true }] }));
@@ -41,5 +41,34 @@ describe("cookies com evidência", () => {
     expect(c.detail).toBe(
       "2 cookies definidos na página inicial: PHPSESSID (Secure, HttpOnly, SameSite=Lax) · wp_lang (sem Secure, sem HttpOnly, sem SameSite)",
     );
+  });
+});
+
+describe("DKIM da Hostinger e chaves revogadas", () => {
+  it("reconhece a Hostinger pelo MX e testa os seletores dela", () => {
+    const [p] = mailProviders(["mx1.hostinger.com", "mx2.hostinger.com"], "v=spf1 include:_spf.mail.hostinger.com ~all")!;
+    expect(p.name).toBe("Hostinger");
+    expect(p.selectors).toEqual(expect.arrayContaining(["hostingermail-a", "hostingermail1", "hostingermail2", "hostingermail3", "default", "hostinger"]));
+  });
+  it("p= vazio é chave revogada, não conta", () => {
+    expect(hasDkimKey("v=DKIM1;p=")).toBe(false);
+    expect(hasDkimKey("v=DKIM1;k=rsa;p=MIIBIjANBgkq")).toBe(true);
+  });
+  it("encontrado: observado; não encontrado: inconclusivo, sem afirmar ausência", () => {
+    const hostinger = [{ name: "Hostinger", selectors: ["hostingermail-a"], fixed: false }];
+    expect(dkimCheck(email({ dkim: ["hostingermail-a"], mailProviders: hostinger }))).toMatchObject({
+      confidence: "observed", detail: "Chave publicada no seletor hostingermail-a (Hostinger)",
+    });
+    const miss = dkimCheck(email({ mailProviders: hostinger }));
+    expect(miss.confidence).toBe("inconclusive");
+    expect(miss.detail).toMatch(/^Não encontrado \(seletores comuns testados, incluindo os do Hostinger\)/);
+    expect(miss.detail).toContain("não prova que o DKIM está ausente");
+  });
+});
+
+describe("confiança explícita", () => {
+  it("checks lidos de DNS/headers saem como observados", () => {
+    const checks = buildChecks({ tls: null, headers: new Headers(), overHttps: true, httpRedirectsToHttps: true, dns: { spf: null, dmarc: null, mx: [], caa: [] } });
+    expect(checks.every((c) => c.confidence === "observed")).toBe(true);
   });
 });
